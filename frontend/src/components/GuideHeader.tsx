@@ -1,6 +1,5 @@
 import { Flex } from "@radix-ui/themes";
 
-import ColorSwitch from "./ColorSwitch";
 import ThemeSwitch from "./ThemeSwitch";
 import KomariLiteBrand from "./KomariLiteBrand";
 import { getAppAssetUrl } from "@/utils/assetUrl";
@@ -18,7 +17,6 @@ export default function GuideHeader() {
       </Flex>
       <Flex gap="2">
         <ThemeSwitch />
-        <ColorSwitch />
       </Flex>
     </Flex>
   );

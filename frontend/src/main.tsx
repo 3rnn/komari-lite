@@ -6,8 +6,8 @@ import "@radix-ui/themes/styles.css";
 import {
   ThemeContext,
   THEME_DEFAULTS,
+  ACCENT_COLOR,
   type Appearance,
-  type Colors,
 } from "./contexts/ThemeContext";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useSystemTheme } from "./hooks/useSystemTheme";
@@ -117,10 +117,6 @@ const App = () => {
     "appearance",
     THEME_DEFAULTS.appearance,
   );
-  const [color, setColor] = useLocalStorage<Colors>(
-    "color",
-    THEME_DEFAULTS.color,
-  );
 
   // Use the system theme hook to resolve "system" to actual theme
   const resolvedAppearance = useSystemTheme(appearance);
@@ -134,17 +130,15 @@ const App = () => {
     () => ({
       appearance,
       setAppearance,
-      color,
-      setColor,
     }),
-    [appearance, setAppearance, color, setColor],
+    [appearance, setAppearance],
   );
   const routing = useRoutes(routes);
   return (
     <ThemeContext.Provider value={themeContextValue}>
       <Theme
           appearance={resolvedAppearance}
-          accentColor={color}
+          accentColor={ACCENT_COLOR}
           scaling="110%"
           className="theme-root"
           style={{
