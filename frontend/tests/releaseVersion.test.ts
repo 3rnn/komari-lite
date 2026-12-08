@@ -24,7 +24,7 @@ test("release documentation pins Agent installation to the current release", () 
   assert.match(readme, /releases\/download\/v1\.0\.62\/install\.sh/);
   assert.match(readme, /--install-version 1\.0\.62/);
   assert.match(agentReadme, /releases\/download\/v1\.0\.62\//);
-  assert.match(source("../../scripts/build-release.sh"), /previous_tag="\$\{3:-v1\.0\.26\}"/);
+  assert.match(source("../../scripts/build-release.sh"), /theme_base="\$\{3:\?/);
   assert.match(source("../../RELEASE_NOTES.md"), /# Komari Lite v1\.0\.62/);
   assert.match(source("../../RELEASE_NOTES.md"), /Agent artifacts are version `1\.0\.62`/);
 });
