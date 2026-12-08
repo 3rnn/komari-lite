@@ -25,16 +25,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: |
-            backend/go.sum
-            agent/go.sum
+          cache-dependency-path: backend/go.sum
       - name: Build admin UI
         working-directory: frontend
         run: npm ci && npm run build
-      - name: Build panel and Agent
+      - name: Build panel
         run: |
           (cd backend && go build -o "$RUNNER_TEMP/komari" .)
-          (cd agent && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/komari-agent" .)
       - name: Install and start a fresh panel
         run: |
           mkdir -p "$RUNNER_TEMP/data"
@@ -44,7 +41,7 @@ jobs:
             -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\",\"sitename\":\"Komari Lite\",\"description\":\"UI snapshot\"}" \
             "$BASE/api/install/complete"
           until curl -sf "$BASE/api/version" > /dev/null; do sleep 1; done
-      - name: Register a node and start the Agent
+      - name: Register an offline node
         run: |
           curl -sS --fail-with-body -c "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
             -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\"}" "$BASE/api/login"
@@ -52,8 +49,6 @@ jobs:
             -d '{"name":"ci-node"}' "$BASE/api/admin/client/add")
           token=$(jq -r '.data.token // .token' <<< "$added")
           test -n "$token" && test "$token" != null
-          "$RUNNER_TEMP/komari-agent" -e "$BASE" -t "$token" --disable-auto-update --disable-web-ssh > "$RUNNER_TEMP/agent.log" 2>&1 &
-          sleep 15
       - name: Capture screenshots
         working-directory: frontend
         run: |
@@ -67,4 +62,3 @@ jobs:
           path: |
             ${{ runner.temp }}/snapshots
             ${{ runner.temp }}/panel.log
-            ${{ runner.temp }}/agent.log
