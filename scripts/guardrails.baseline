@@ -1,0 +1,14 @@
+go_comment_lines=4545
+frontend_comment_lines=419
+frontend_timers=48
+frontend_use_effect=104
+check_suppressions=10
+glass_stale_hashed_bundles=34
+large_source_files=22
+markdown_files=25
+progress_logs=1
+agents_md_lines=92
+tracked_archives=1
+deploy_entrypoints=9
+go_direct_deps=34
+npm_deps=42
