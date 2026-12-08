@@ -46,10 +46,11 @@ jobs:
           until curl -sf "$BASE/api/install/status" | grep -q completed; do sleep 1; done
       - name: Register a node and start the Agent
         run: |
-          curl -sf -c "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
-            -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\"}" "$BASE/api/login" > /dev/null
-          token=$(curl -sf -b "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
-            -d '{"name":"ci-node"}' "$BASE/api/admin/client/add" | jq -r '.data.token')
+          curl -sS --fail-with-body -c "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\"}" "$BASE/api/login"
+          added=$(curl -sS --fail-with-body -b "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
+            -d '{"name":"ci-node"}' "$BASE/api/admin/client/add")
+          token=$(jq -r '.data.token // .token' <<< "$added")
           test -n "$token" && test "$token" != null
           "$RUNNER_TEMP/komari-agent" -e "$BASE" -t "$token" --disable-auto-update --disable-web-ssh > "$RUNNER_TEMP/agent.log" 2>&1 &
           sleep 15

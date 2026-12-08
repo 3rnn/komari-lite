@@ -6,9 +6,9 @@ const version = "1.0.63";
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("panel metadata and Agent installers share the unified release version", () => {
-	assert.match(source("../../backend/utils/version.go"), /CurrentVersion = "1\.0\.62"/);
-	assert.match(source("../../agent/utils/utils.go"), /const AgentVersion = "1\.0\.62"/);
-	assert.match(source("../src/pages/admin/index.tsx"), /const agentReleaseVersion = "1\.0\.62";/);
+	assert.match(source("../../backend/utils/version.go"), /CurrentVersion = "1.0.63"/);
+	assert.match(source("../../agent/utils/utils.go"), /const AgentVersion = "1.0.63"/);
+	assert.match(source("../src/pages/admin/index.tsx"), /const agentReleaseVersion = "1.0.63";/);
   const packageJSON = JSON.parse(source("../package.json"));
   const lock = JSON.parse(source("../package-lock.json"));
   assert.equal(packageJSON.version, version);
@@ -19,14 +19,14 @@ test("panel metadata and Agent installers share the unified release version", ()
 test("release documentation pins Agent installation to the current release", () => {
   const readme = source("../../README.md");
   const agentReadme = source("../../agent/readme.md");
-  assert.match(readme, /Release `v1\.0\.62` publishes Linux panel and version-matched Agent binaries/);
-  assert.match(readme, /releases\/download\/v1\.0\.62\/komari-oneclick\.py/);
-  assert.match(readme, /releases\/download\/v1\.0\.62\/install\.sh/);
-  assert.match(readme, /--install-version 1\.0\.62/);
-  assert.match(agentReadme, /releases\/download\/v1\.0\.62\//);
+  assert.match(readme, /Release `v1.0.63` publishes Linux panel and version-matched Agent binaries/);
+  assert.match(readme, /releases\/download\/v1.0.63\/komari-oneclick\.py/);
+  assert.match(readme, /releases\/download\/v1.0.63\/install\.sh/);
+  assert.match(readme, /--install-version 1.0.63/);
+  assert.match(agentReadme, /releases\/download\/v1.0.63\//);
   assert.match(source("../../scripts/build-release.sh"), /theme_base="\$\{3:\?/);
-  assert.match(source("../../RELEASE_NOTES.md"), /# Komari Lite v1\.0\.62/);
-  assert.match(source("../../RELEASE_NOTES.md"), /Agent artifacts are version `1\.0\.62`/);
+  assert.match(source("../../RELEASE_NOTES.md"), /# Komari Lite v1.0.63/);
+  assert.match(source("../../RELEASE_NOTES.md"), /Agent artifacts are version `1.0.63`/);
 });
 
 test("Agent installers receive a pinned version and never use latest", () => {
