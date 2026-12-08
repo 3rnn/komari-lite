@@ -4,19 +4,18 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 root="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
-version="${1:?usage: $0 <vX.Y.Z> [output-directory] [previous-tag]}"
+version="${1:?usage: $0 <vX.Y.Z> <output-directory> <installed-glass-ref>}"
 out="${2:-$root/release/$version}"
-previous_tag="${3:-v1.0.26}"
+theme_base="${3:?installed Glass theme commit or tag is required}"
 revision="$(git -C "$root" rev-parse HEAD)"
 
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Version must be vX.Y.Z' >&2; exit 1; }
-[[ "$previous_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Previous tag must be vX.Y.Z' >&2; exit 1; }
 for command in go node npm python3 sha256sum git aarch64-linux-gnu-gcc; do
   command -v "$command" >/dev/null || { echo "Missing required command: $command" >&2; exit 1; }
 done
 
 git -C "$root" diff --check
-git -C "$root" rev-parse --verify "$previous_tag^{commit}" >/dev/null
+git -C "$root" rev-parse --verify "$theme_base^{commit}" >/dev/null
 mkdir -p "$out"
 rm -f "$out"/komari "$out"/komari-linux-amd64 "$out"/komari-linux-arm64 \
   "$out"/komari-agent-* "$out"/install.sh "$out"/install.ps1 "$out"/manifest.json \
@@ -62,7 +61,7 @@ old_tree="$(mktemp -d "${TMPDIR:-/tmp}/komari-release-old.XXXXXX")"
 cleanup() { rm -rf -- "$old_tree"; }
 trap cleanup EXIT
 
-git -C "$root" archive "$previous_tag" backend/web/public/bundledThemes/Glass | tar -x -C "$old_tree"
+git -C "$root" archive "$theme_base" backend/web/public/bundledThemes/Glass | tar -x -C "$old_tree"
 PYTHONDONTWRITEBYTECODE=1 python3 "$root/deploy/build-theme-bundle.py" \
   --old "$old_tree/backend/web/public/bundledThemes/Glass" \
   --new "$root/backend/web/public/bundledThemes/Glass" \
