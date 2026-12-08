@@ -27,7 +27,6 @@ Each row says how a user reaches the feature and what evidence proves it works.
 | Nodes: add, edit, remove, order, token, install command | keep | `/admin/servers` | New node gets a pinned `install.sh` command; Agent connects and reports |
 | Node billing, price tags, traffic allowance and calibration | review | `/admin/servers` edit dialog | Values round-trip and show on `/` |
 | Ping tasks | keep | `/admin/ping` | Task results reach `/api/records/ping` |
-| AI monitoring (Hermes usage collector) | review | `/admin/ai-monitoring` | Overview loads; collection is off by default |
 | Notification channels | keep | `/admin/settings/notification` | Test message is delivered |
 | JavaScript message-sender scripts | review | `/admin/settings/notification` | Script channel sends a test message |
 | Alerts: offline, load, traffic report, ping loss | keep | `/admin/notification/*` | Triggered alert sends exactly one notification |

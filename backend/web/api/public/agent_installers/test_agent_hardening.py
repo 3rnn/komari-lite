@@ -24,44 +24,6 @@ set_agent_permissions "$1"
             group = subprocess.check_output(['id', '-g', 'nobody'], text=True)
             self.assertEqual(binary.stat().st_gid, int(group))
 
-    def test_hermes_downloads_share_streaming_limit_and_deadlines(self):
-        source = SH.read_text()
-        definition = function(source, 'stage_hermes_helper')
-        self.assertNotIn('curl ', definition)
-
-        script = '''
-enable_hermes_ai=true
-staging_dir=$1; install_source=https://example.test/release
-install_hermes_sha256=''
-log_error() { :; }
-download_https() {
-    printf '%s %s\n' "$1" "$3"
-    if [[ $2 == */SHA256SUMS.txt ]]; then
-        printf '%064d  hermes_collector.py\n' 0 > "$2"
-    else
-        printf 'fixture' > "$2"
-    fi
-}
-''' + definition + '\nstage_hermes_helper\n'
-        with tempfile.TemporaryDirectory() as tmp:
-            proc = subprocess.run(['bash', '-c', script, '--', tmp], capture_output=True, text=True)
-        self.assertNotEqual(proc.returncode, 0, 'fixture digest must fail verification')
-        self.assertEqual(proc.stdout.splitlines(), [
-            'https://example.test/release/SHA256SUMS.txt 1048576',
-            'https://example.test/release/hermes_collector.py 1048576'])
-
-    def test_restricted_ai_requires_reviewed_spool_permission_migration(self):
-        source = SH.read_text()
-        definition = function(source, 'validate_service_mode')
-        for user, ai, expected in [('root', 'true', 0), ('root', 'false', 0),
-                                   ('nobody', 'false', 0), ('nobody', 'true', 1)]:
-            proc = subprocess.run(['bash', '-c', 'log_error() { :; };\n' + definition +
-                                   '\nvalidate_service_mode "$1" "$2"', '--', user, ai],
-                                  capture_output=True, text=True)
-            self.assertEqual(proc.returncode, expected)
-        self.assertLess(source.index('validate_service_mode "$service_user" "$enable_hermes_ai"'),
-                        source.index('install_dependencies\nlog_step'))
-
     def test_shell_download_caps_stream_and_pins_https_deadlines(self):
         source=SH.read_text()
         definition=function(source,'download_https')

@@ -11,21 +11,9 @@
       "icon": "Server"
     },
     {
-      "labelKey": "navigation.monitoring",
-      "path": "/admin/monitoring",
-      "icon": "Activity",
-      "children": [
-        {
-          "labelKey": "ping.title",
-          "path": "/admin/ping",
-          "icon": "Activity"
-        },
-        {
-          "labelKey": "navigation.ai_monitoring",
-          "path": "/admin/ai-monitoring",
-          "icon": "Activity"
-        }
-      ]
+      "labelKey": "ping.title",
+      "path": "/admin/ping",
+      "icon": "Activity"
     },
     {
       "labelKey": "navigation.notifications",

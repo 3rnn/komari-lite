@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database/aimonitor"
 	"github.com/komari-monitor/komari/database/models"
 	"github.com/komari-monitor/komari/pkg/config"
 	"github.com/komari-monitor/komari/pkg/migrations"
@@ -820,9 +819,6 @@ func doInitialize() error {
 	// Legacy records are left intact for the separate metric-store migration.
 	if err := migrations.RunVersioned(instance); err != nil {
 		return fmt.Errorf("failed to migrate main database schema: %w", err)
-	}
-	if err := aimonitor.Migrate(instance); err != nil {
-		return fmt.Errorf("failed to migrate independent AI storage: %w", err)
 	}
 	if err := cleanupOrphanedClientData(instance); err != nil {
 		return fmt.Errorf("failed to clean orphaned client data: %w", err)
