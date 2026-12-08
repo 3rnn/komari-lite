@@ -653,12 +653,10 @@
   "navigation": {
     "account_menu": "Account",
     "account_security": "Account & Security",
-    "ai_monitoring": "AI Monitoring",
     "appearance": "Appearance",
     "dashboard_settings": "Dashboard",
     "data_storage": "Storage",
     "latency_alerts": "Latency Alerts",
-    "monitoring": "Monitoring",
     "notification_channels": "Channels",
     "notifications": "Notifications",
     "open": "Open navigation",

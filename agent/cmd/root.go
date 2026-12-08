@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/nuomiiiii/lite-agent/dnsresolver"
-	"github.com/nuomiiiii/lite-agent/hermesai"
 	"github.com/nuomiiiii/lite-agent/monitoring/netstatic"
 	monitoring "github.com/nuomiiiii/lite-agent/monitoring/unit"
 	"github.com/nuomiiiii/lite-agent/runtimeconfig"
@@ -49,25 +48,7 @@ var RootCmd = &cobra.Command{
 		if _, err := applySavedAgentToken(); err != nil {
 			return fmt.Errorf("load saved node token: %w", err)
 		}
-		if flags.HermesAISpool == "" {
-			flags.HermesAISpool = hermesai.DefaultSpool
-		}
-		if flags.EnableHermesAI {
-			if err := hermesai.SetProtocolVersion(flags.HermesAISpool, 2); err != nil {
-				log.Print("Hermes AI protocol capability unavailable; using compatible helper report")
-			}
-		}
-		if err := hermesai.SetEnabled(flags.HermesAISpool, flags.EnableHermesAI); err != nil {
-			// Optional helper failures must not take ordinary monitoring offline.
-			// Never advertise the requested true value as successfully applied.
-			log.Print("Hermes AI helper unavailable; ordinary monitoring remains enabled")
-			flags.EnableHermesAI = false
-			if disableErr := hermesai.SetEnabled(flags.HermesAISpool, false); disableErr != nil {
-				log.Print("Hermes AI helper control unavailable; local operator intervention required")
-			}
-		}
 		runtimeconfig.Initialize(runtimeconfig.State{
-			EnableHermesAI:      flags.EnableHermesAI,
 			MonthRotate:         flags.MonthRotate,
 			MonthRotateTime:     flags.MonthRotateTime,
 			MonthRotateTimezone: flags.MonthRotateTimezone,
@@ -135,7 +116,6 @@ var RootCmd = &cobra.Command{
 			http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 		}
 		// The update package and auto-update were removed. --disable-auto-update is still accepted for old installers, but no updates occur.
-		go (hermesai.Relay{Spool: flags.HermesAISpool, Endpoint: strings.TrimRight(flags.Endpoint, "/"), Token: flags.Token, CFAccessClientID: flags.CFAccessClientID, CFAccessClientSecret: flags.CFAccessClientSecret}).Run(stopCtx, func() bool { return runtimeconfig.Snapshot().EnableHermesAI })
 		go server.DoUploadBasicInfoWorks()
 		go server.DoRuntimeConfigStateUploadWorks()
 		for {
@@ -272,8 +252,6 @@ func Execute() {
 }
 
 func init() {
-	RootCmd.PersistentFlags().BoolVar(&flags.EnableHermesAI, "enable-hermes-ai", false, "Enable provisioned Linux Hermes aggregate collector")
-	RootCmd.PersistentFlags().StringVar(&flags.HermesAISpool, "hermes-ai-spool", hermesai.DefaultSpool, "Local aggregate helper spool (never Hermes database/auth)")
 	RootCmd.PersistentFlags().StringVarP(&flags.Token, "token", "t", "", "API token")
 	//RootCmd.MarkPersistentFlagRequired("token")
 	RootCmd.PersistentFlags().StringVarP(&flags.Endpoint, "endpoint", "e", "", "API endpoint")
@@ -286,6 +264,12 @@ func init() {
 	RootCmd.PersistentFlags().BoolVar(&flags.DisableWebSsh, "disable-web-ssh", false, "Deprecated; use --enable-remote-control")
 	_ = RootCmd.PersistentFlags().MarkHidden("disable-web-ssh")
 	_ = RootCmd.PersistentFlags().MarkDeprecated("disable-web-ssh", "use --enable-remote-control instead")
+	RootCmd.PersistentFlags().Bool("enable-hermes-ai", false, "Removed; AI monitoring is no longer available")
+	RootCmd.PersistentFlags().String("hermes-ai-spool", "", "Removed; AI monitoring is no longer available")
+	for _, name := range []string{"enable-hermes-ai", "hermes-ai-spool"} {
+		_ = RootCmd.PersistentFlags().MarkHidden(name)
+		_ = RootCmd.PersistentFlags().MarkDeprecated(name, "AI monitoring was removed; the flag is ignored")
+	}
 	//RootCmd.PersistentFlags().BoolVar(&flags.MemoryModeAvailable, "memory-mode-available", false, "[deprecated]Report memory as available instead of used.")
 	RootCmd.PersistentFlags().Float64VarP(&flags.Interval, "interval", "i", 3.0, "Interval in seconds")
 	RootCmd.PersistentFlags().BoolVarP(&flags.IgnoreUnsafeCert, "ignore-unsafe-cert", "u", false, "Ignore unsafe certificate errors")

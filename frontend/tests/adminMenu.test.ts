@@ -40,7 +40,7 @@ test("keeps the admin navigation in the intended groups", () => {
     [
       "/admin",
       "/admin/servers",
-      "/admin/monitoring",
+      "/admin/ping",
       "/admin/notifications",
       "/admin/appearance",
       "/admin/settings",
@@ -174,7 +174,7 @@ test("keeps the fixed Glass settings as the only theme sidebar entry", () => {
 
 test("keeps only one sidebar group expanded", () => {
   assert.deepEqual(
-    toggleSingleSubMenu({ "/admin/monitoring": true }, "/admin/settings"),
+    toggleSingleSubMenu({ "/admin/notifications": true }, "/admin/settings"),
     { "/admin/settings": true },
   );
   assert.deepEqual(
@@ -183,8 +183,8 @@ test("keeps only one sidebar group expanded", () => {
   );
 });
 
-test("keeps the monitoring group open across rapid standalone navigation", () => {
-  let openSubMenus = { "/admin/monitoring": true };
+test("keeps the open group across rapid standalone navigation", () => {
+  let openSubMenus = { "/admin/notifications": true };
 
   for (const pathname of [
     "/admin/servers",
@@ -228,22 +228,22 @@ test("admin floating menus use one quiet surface and legible selection states", 
 });
 
 test("does not match a sibling route that only shares a child prefix", () => {
-  const monitoringOpen = { "/admin/monitoring": true };
+  const notificationsOpen = { "/admin/notifications": true };
 
   assert.equal(
     syncSubMenuForLocation(
-      monitoringOpen,
+      notificationsOpen,
       menuConfig.menu,
-      "/admin/ping-history",
+      "/admin/notification/offline-history",
     ),
-    monitoringOpen,
+    notificationsOpen,
   );
 });
 
 test("switches to the submenu containing the current nested route", () => {
   assert.deepEqual(
     syncSubMenuForLocation(
-      { "/admin/monitoring": true },
+      { "/admin/notifications": true },
       menuConfig.menu,
       "/admin/settings/site",
     ),
