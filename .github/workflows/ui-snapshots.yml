@@ -1,0 +1,69 @@
+name: ui-snapshots
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1"
+      BASE: http://127.0.0.1:25774
+      SNAP_USER: snapshot
+      SNAP_PASS: Snapshot-Pass-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            agent/go.sum
+      - name: Build admin UI
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Build panel and Agent
+        run: |
+          (cd backend && go build -o "$RUNNER_TEMP/komari" .)
+          (cd agent && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/komari-agent" .)
+      - name: Install and start a fresh panel
+        run: |
+          mkdir -p "$RUNNER_TEMP/data"
+          "$RUNNER_TEMP/komari" server -d "$RUNNER_TEMP/data/komari.db" -l 127.0.0.1:25774 > "$RUNNER_TEMP/panel.log" 2>&1 &
+          until curl -sf "$BASE/api/install/status" > /dev/null; do sleep 1; done
+          curl -sf -H "Origin: $BASE" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\",\"sitename\":\"Komari Lite\",\"description\":\"UI snapshot\"}" \
+            "$BASE/api/install/complete"
+          until curl -sf "$BASE/api/install/status" | grep -q completed; do sleep 1; done
+      - name: Register a node and start the Agent
+        run: |
+          curl -sf -c "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\"}" "$BASE/api/login" > /dev/null
+          token=$(curl -sf -b "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
+            -d '{"name":"ci-node"}' "$BASE/api/admin/client/add" | jq -r '.data.token')
+          test -n "$token" && test "$token" != null
+          "$RUNNER_TEMP/komari-agent" -e "$BASE" -t "$token" --disable-auto-update --disable-web-ssh > "$RUNNER_TEMP/agent.log" 2>&1 &
+          sleep 15
+      - name: Capture screenshots
+        working-directory: frontend
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node script/ui-snapshots.mjs "$BASE" "$RUNNER_TEMP/snapshots" "$SNAP_USER" "$SNAP_PASS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-snapshots
+          path: |
+            ${{ runner.temp }}/snapshots
+            ${{ runner.temp }}/panel.log
+            ${{ runner.temp }}/agent.log
