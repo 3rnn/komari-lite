@@ -43,7 +43,7 @@ jobs:
           curl -sf -H "Origin: $BASE" -H 'Content-Type: application/json' \
             -d "{\"username\":\"$SNAP_USER\",\"password\":\"$SNAP_PASS\",\"sitename\":\"Komari Lite\",\"description\":\"UI snapshot\"}" \
             "$BASE/api/install/complete"
-          until curl -sf "$BASE/api/install/status" | grep -q completed; do sleep 1; done
+          until curl -sf "$BASE/api/version" > /dev/null; do sleep 1; done
       - name: Register a node and start the Agent
         run: |
           curl -sS --fail-with-body -c "$RUNNER_TEMP/jar" -H "Origin: $BASE" -H 'Content-Type: application/json' \
