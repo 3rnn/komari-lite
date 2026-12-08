@@ -17,14 +17,6 @@ const (
 	//
 	// DriverSQLite selects the SQLite backend.
 	DriverSQLite Driver = "sqlite"
-	// DriverMySQL selects the MySQL backend.
-	//
-	// DriverMySQL selects the MySQL backend.
-	DriverMySQL Driver = "mysql"
-	// DriverPostgreSQL selects the PostgreSQL backend.
-	//
-	// DriverPostgreSQL selects the PostgreSQL backend.
-	DriverPostgreSQL Driver = "postgresql"
 )
 
 // MetricType describes the semantic type of a metric.

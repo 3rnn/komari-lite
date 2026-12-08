@@ -36,7 +36,7 @@ test("completed installation reuses the full installation layout", () => {
 
 test("installer action controls stack on narrow screens", () => {
   assert.match(source, /<Flex(?=[^>]*justify="between")(?=[^>]*direction=\{\{ initial: "column", sm: "row" \}\})[^>]*>/);
-  assert.match(source, /step < 4 \? \(\s*<Flex(?=[^>]*gap="3")(?=[^>]*direction=\{\{ initial: "column", sm: "row" \}\})[^>]*>/);
+  assert.match(source, /step < 3 \? \(\s*<Flex(?=[^>]*gap="3")(?=[^>]*direction=\{\{ initial: "column", sm: "row" \}\})[^>]*>/);
 });
 
 test("install restore uses staged progress and an explicit restart countdown", () => {

@@ -29,28 +29,6 @@ func setupConfigDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func TestMetricConfigValidatesSelectedDriverAgainstDSN(t *testing.T) {
-	setupConfigDB(t)
-
-	sqliteConfig, err := metricConfig("sqlite", "")
-	if err != nil {
-		t.Fatalf("build default SQLite config: %v", err)
-	}
-	if sqliteConfig.Driver != "sqlite" || sqliteConfig.DSN != "./data/metrics.db" {
-		t.Fatalf("unexpected default SQLite config: %#v", sqliteConfig)
-	}
-	if _, err := metricConfig("mysql", "./data/metrics.db"); err == nil {
-		t.Fatal("expected mismatched MySQL/SQLite DSN to fail")
-	}
-	postgresConfig, err := metricConfig("postgresql", "host=127.0.0.1 port=5432 user=komari password=secret dbname=komari sslmode=disable")
-	if err != nil {
-		t.Fatalf("build PostgreSQL config: %v", err)
-	}
-	if postgresConfig.Driver != "postgresql" {
-		t.Fatalf("unexpected PostgreSQL driver: %q", postgresConfig.Driver)
-	}
-}
-
 func TestRestrictedControllerOnlyRegistersLoginAndUpgradeAPIs(t *testing.T) {
 	db := setupConfigDB(t)
 	gin.SetMode(gin.TestMode)

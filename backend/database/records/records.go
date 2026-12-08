@@ -8,8 +8,7 @@ import (
 	"github.com/komari-monitor/komari/database/models"
 )
 
-// Historical monitoring data has been completely migrated to the metric store (default SQLite ./data/metrics.db, or configured
-// MySQL/PostgreSQL). old records/records_long_term/gpu_records/ping_records
+// Historical monitoring data has been completely migrated to the metric store (SQLite ./data/metrics.db). old records/records_long_term/gpu_records/ping_records
 // The table is only read as a data source when starting a one-time migration, and all reads and writes during runtime go through the metric store.
 //
 // Therefore, this file no longer retains any reading, writing, compression (rollup) and traffic incremental repair logic for the old table:

@@ -22,14 +22,7 @@ func (s *Store) queryRelationalRawBudgeted(ctx context.Context, query Query) ([]
 		order = "DESC"
 	}
 	byteLength := func(column string) string {
-		switch s.cfg.Driver {
-		case DriverPostgreSQL:
-			return "OCTET_LENGTH(" + column + "::text)"
-		case DriverMySQL:
-			return "OCTET_LENGTH(CAST(" + column + " AS CHAR))"
-		default:
-			return "length(CAST(" + column + " AS BLOB))"
-		}
+		return "length(CAST(" + column + " AS BLOB))"
 	}
 	limit := query.WorkBudget
 	if limit < math.MaxInt {

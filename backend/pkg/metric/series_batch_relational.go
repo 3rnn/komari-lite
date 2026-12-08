@@ -209,10 +209,10 @@ func (s *Store) executeRelationalSeriesRollupScanGroup(ctx context.Context, key 
 	if entityWildcard {
 		entityIDs = entityIDs[1:]
 	}
-	metricChunks := chunkBatchStrings(metricNames, relationalBatchChunkSize(s.cfg.Driver))
+	metricChunks := chunkBatchStrings(metricNames, relationalBatchChunkSize)
 	entityChunks := [][]string{nil}
 	if !entityWildcard {
-		entityChunks = chunkBatchStrings(entityIDs, relationalBatchChunkSize(s.cfg.Driver))
+		entityChunks = chunkBatchStrings(entityIDs, relationalBatchChunkSize)
 	}
 	for _, metricChunk := range metricChunks {
 		for _, entityChunk := range entityChunks {

@@ -9,11 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { SettingCard } from "./SettingCard";
 
-const maintenanceActionSchema = z.enum([
-  "vacuum",
-  "optimize",
-  "vacuum_full",
-]);
+const maintenanceActionSchema = z.enum(["vacuum"]);
 const nullableSizeSchema = z.number().finite().nonnegative().nullable();
 const databaseFilesSchema = z.object({
   database: z.number().finite().nonnegative(),
@@ -51,7 +47,7 @@ const databaseRuntimeStatusSchema = z.object({
 });
 const databaseInfoSchema = z.object({
   driver: z.string().trim().min(1),
-  location: z.enum(["local", "external"]),
+  location: z.enum(["local"]),
   size: nullableSizeSchema,
   files: databaseFilesSchema.optional(),
   runtime: databaseRuntimeStatusSchema.optional(),
@@ -121,12 +117,6 @@ function driverLabel(driver: string): string {
   switch (driver.toLowerCase()) {
     case "sqlite":
       return "SQLite";
-    case "mysql":
-    case "mariadb":
-      return "MySQL / MariaDB";
-    case "postgres":
-    case "postgresql":
-      return "PostgreSQL";
     default:
       return driver;
   }

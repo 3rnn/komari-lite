@@ -160,40 +160,6 @@ const (
 // Option is a functional option used to modify Config.
 type Option func(*Config)
 
-// DefaultConfig returns the default configuration for a backend.
-//
-// DefaultConfig Returns the default configuration for the specified backend.
-func DefaultConfig(driver Driver, dsn string) Config {
-	return Config{
-		Driver:          driver,
-		DSN:             dsn,
-		TablePrefix:     "metric_",
-		AutoMigrate:     true,
-		MaxOpenConns:    25,
-		MaxIdleConns:    5,
-		ConnMaxLifetime: time.Hour,
-		ConnectTimeout:  10 * time.Second,
-		SQLite: SQLiteOptions{
-			PerformanceProfile:    SQLiteProfileBalanced,
-			BusyTimeout:           5 * time.Second,
-			CacheSizeKB:           64 * 1024,
-			TempStoreMemory:       true,
-			MMapSizeBytes:         256 * 1024 * 1024,
-			WALAutoCheckpoint:     256,
-			JournalSizeLimitBytes: 1024 * 1024,
-		},
-	}
-}
-
-// Backend builds a generic backend configuration and applies options.
-//
-// Backend Constructs a generic backend configuration and applies additional options.
-func Backend(driver Driver, dsn string, opts ...Option) Config {
-	cfg := DefaultConfig(driver, dsn)
-	applyOptions(&cfg, opts...)
-	return cfg
-}
-
 // SQLite builds a SQLite backend configuration.
 //
 // SQLite constructs SQLite backend configuration.
@@ -214,54 +180,33 @@ func SQLiteInDir(dir string, opts ...Option) Config {
 	return cfg
 }
 
-// MySQL builds a MySQL backend configuration.
-//
-// MySQL constructs the MySQL backend configuration.
-func MySQL(dsn string, opts ...Option) Config {
-	cfg := MySQLConfig(dsn)
-	applyOptions(&cfg, opts...)
-	return cfg
-}
-
-// PostgreSQL builds a PostgreSQL backend configuration.
-//
-// PostgreSQL constructs the PostgreSQL backend configuration.
-func PostgreSQL(dsn string, opts ...Option) Config {
-	cfg := PostgreSQLConfig(dsn)
-	applyOptions(&cfg, opts...)
-	return cfg
-}
-
 // SQLiteConfig returns the default SQLite configuration.
 //
 // SQLiteConfig Returns the default configuration for the SQLite backend.
 func SQLiteConfig(dsn string) Config {
-	cfg := DefaultConfig(DriverSQLite, dsn)
+	cfg := Config{
+		Driver:          DriverSQLite,
+		DSN:             dsn,
+		TablePrefix:     "metric_",
+		AutoMigrate:     true,
+		MaxOpenConns:    1,
+		MaxIdleConns:    1,
+		ConnMaxLifetime: time.Hour,
+		ConnectTimeout:  10 * time.Second,
+		SQLite: SQLiteOptions{
+			PerformanceProfile:    SQLiteProfileBalanced,
+			BusyTimeout:           5 * time.Second,
+			CacheSizeKB:           64 * 1024,
+			TempStoreMemory:       true,
+			MMapSizeBytes:         256 * 1024 * 1024,
+			WALAutoCheckpoint:     256,
+			JournalSizeLimitBytes: 1024 * 1024,
+		},
+	}
 	if cfg.DSN == "" {
 		cfg.DSN = "file:metric?mode=memory&cache=shared"
 	}
-	// SQLite serializes writes, so a single connection is the safe default and
-	// avoids "database is locked" contention. Callers can still override with
-	// WithMaxOpenConns/WithMaxIdleConns. Setting it here (rather than inferring
-	// it later from the 25/5 defaults) means an explicit WithMaxOpenConns(25)
-	// is honored instead of being mistaken for "unset".
-	cfg.MaxOpenConns = 1
-	cfg.MaxIdleConns = 1
 	return cfg
-}
-
-// MySQLConfig returns the default MySQL configuration.
-//
-// MySQLConfig Returns the default configuration for the MySQL backend.
-func MySQLConfig(dsn string) Config {
-	return DefaultConfig(DriverMySQL, dsn)
-}
-
-// PostgreSQLConfig returns the default PostgreSQL configuration.
-//
-// PostgreSQLConfig Returns the default configuration for the PostgreSQL backend.
-func PostgreSQLConfig(dsn string) Config {
-	return DefaultConfig(DriverPostgreSQL, dsn)
 }
 
 // WithDB sets a caller-owned database connection pool.
@@ -468,9 +413,7 @@ func applyOptions(cfg *Config, opts ...Option) {
 //
 // Validate checks whether the Config's backend, table name prefix, retention time, and rollup policy are legal.
 func (c Config) Validate() error {
-	switch c.Driver {
-	case DriverSQLite, DriverMySQL, DriverPostgreSQL:
-	default:
+	if c.Driver != DriverSQLite {
 		return fmt.Errorf("%w: unsupported driver %q", ErrInvalidArgument, c.Driver)
 	}
 	if c.DB == nil && strings.TrimSpace(c.DSN) == "" {
@@ -488,22 +431,6 @@ func (c Config) Validate() error {
 		return err
 	}
 	return nil
-}
-
-// driverName returns the database/sql driver name for the configured backend.
-//
-// driverName returns the driver name registered by database/sql.
-func (c Config) driverName() string {
-	switch c.Driver {
-	case DriverSQLite:
-		return "sqlite3"
-	case DriverMySQL:
-		return "mysql"
-	case DriverPostgreSQL:
-		return "pgx"
-	default:
-		return string(c.Driver)
-	}
 }
 
 // sqliteFileDSN converts a filesystem path into a SQLite file DSN.

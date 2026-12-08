@@ -93,9 +93,8 @@ func TestSanitizeConfigSnapshotKeepsServersAndTasksWithoutHistory(t *testing.T) 
 		}
 	}
 	for key, want := range map[string]string{
-		"metric_db_driver":        `"sqlite"`,
-		"metric_db_dsn":           `"./data/metrics.db"`,
-		"metric_migration_target": `"sqlite|./data/metrics.db"`,
+		"metric_db_driver": `"sqlite"`,
+		"metric_db_dsn":    `"./data/metrics.db"`,
 	} {
 		var got string
 		if err := db.QueryRow(`SELECT value FROM configs WHERE key = ?`, key).Scan(&got); err != nil {

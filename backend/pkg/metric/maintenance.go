@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"strings"
 )
 
 // MaintenanceAction identifies the backend-specific operation used to reclaim
@@ -19,10 +18,6 @@ type MaintenanceAction string
 const (
 	// MaintenanceVacuum is SQLite's VACUUM operation.
 	MaintenanceVacuum MaintenanceAction = "vacuum"
-	// MaintenanceOptimize is MySQL's OPTIMIZE TABLE operation.
-	MaintenanceOptimize MaintenanceAction = "optimize"
-	// MaintenanceVacuumFull is PostgreSQL's blocking VACUUM FULL operation.
-	MaintenanceVacuumFull MaintenanceAction = "vacuum_full"
 )
 
 const (
@@ -55,16 +50,11 @@ func (s *Store) Driver() Driver {
 //
 // MaintenanceAction Returns the operation used by the current backend to reclaim physical space.
 func (s *Store) MaintenanceAction() MaintenanceAction {
-	return maintenanceActionFor(s.cfg.Driver)
+	return MaintenanceVacuum
 }
 
-// StorageSize returns the physical bytes occupied by this Store. SQLite
-// includes the main database, WAL, and shared-memory files. Server backends
-// include only the definitions, points, and rollups tables managed by Store.
-//
-// StorageSize returns the number of physical bytes currently occupied by the Store. SQLite will count the main database and WAL
-// and shared memory files; the server database only counts definitions, points and
-// rollups three tables.
+// StorageSize returns the physical bytes occupied by this Store: the main
+// database, WAL, and shared-memory files.
 func (s *Store) StorageSize(ctx context.Context) (int64, error) {
 	s.maintenanceMu.RLock()
 	defer s.maintenanceMu.RUnlock()
@@ -75,24 +65,12 @@ func (s *Store) StorageSize(ctx context.Context) (int64, error) {
 		return 0, ErrClosed
 	}
 
-	if s.cfg.Driver == DriverSQLite {
-		files, err := s.sqliteFileSizes(ctx)
-		return files.Total(), err
-	}
-
-	query, args, err := managedStorageSizeQuery(s.cfg.Driver, s.tables)
-	if err != nil {
-		return 0, err
-	}
-	var size int64
-	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&size); err != nil {
-		return 0, fmt.Errorf("metric: query %s storage size: %w", s.cfg.Driver, err)
-	}
-	return size, nil
+	files, err := s.sqliteFileSizes(ctx)
+	return files.Total(), err
 }
 
-// SQLiteFiles returns the local SQLite database and sidecar sizes. It is only
-// available for SQLite stores; in-memory databases return zero-valued files.
+// SQLiteFiles returns the local SQLite database and sidecar sizes. In-memory
+// databases return zero-valued files.
 func (s *Store) SQLiteFiles(ctx context.Context) (SQLiteFileSizes, error) {
 	s.maintenanceMu.RLock()
 	defer s.maintenanceMu.RUnlock()
@@ -102,15 +80,11 @@ func (s *Store) SQLiteFiles(ctx context.Context) (SQLiteFileSizes, error) {
 	if s.closed || s.db == nil {
 		return SQLiteFileSizes{}, ErrClosed
 	}
-	if s.cfg.Driver != DriverSQLite {
-		return SQLiteFileSizes{}, fmt.Errorf("%w: storage files are only available for SQLite", ErrInvalidArgument)
-	}
 	return s.sqliteFileSizes(ctx)
 }
 
 // CheckpointWAL copies committed SQLite WAL pages into the main database and
-// truncates the sidecar without rewriting the database. Other backends have no
-// local WAL sidecar, so this is a no-op for them.
+// truncates the sidecar without rewriting the database.
 func (s *Store) CheckpointWAL(ctx context.Context) error {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
@@ -119,9 +93,6 @@ func (s *Store) CheckpointWAL(ctx context.Context) error {
 	defer s.mu.RUnlock()
 	if s.closed || s.db == nil {
 		return ErrClosed
-	}
-	if s.cfg.Driver != DriverSQLite {
-		return nil
 	}
 	return sqliteCheckpoint(ctx, s.db)
 }
@@ -161,41 +132,21 @@ func (s *Store) ReclaimSpace(ctx context.Context) error {
 		}
 	}
 
-	switch s.cfg.Driver {
-	case DriverSQLite:
-		if err := sqliteCheckpoint(ctx, s.db); err != nil {
-			return err
-		}
-		if _, err := s.db.ExecContext(ctx, sqliteVacuumSQL); err != nil {
-			return fmt.Errorf("metric: vacuum sqlite database: %w", err)
-		}
-		// VACUUM and optimize can populate the WAL. Checkpoint around optimize so
-		// the reported physical size reflects the completed reclamation.
-		if err := sqliteCheckpoint(ctx, s.db); err != nil {
-			return err
-		}
-		if err := optimizeSQLite(ctx, s.db); err != nil {
-			return err
-		}
-		return sqliteCheckpoint(ctx, s.db)
-	case DriverMySQL:
-		query, err := managedReclaimQuery(s.cfg.Driver, s.tables)
-		if err != nil {
-			return err
-		}
-		return s.optimizeMySQLTables(ctx, query)
-	case DriverPostgreSQL:
-		query, err := managedReclaimQuery(s.cfg.Driver, s.tables)
-		if err != nil {
-			return err
-		}
-		if _, err := s.db.ExecContext(ctx, query); err != nil {
-			return fmt.Errorf("metric: vacuum PostgreSQL metric tables: %w", err)
-		}
-		return nil
-	default:
-		return fmt.Errorf("%w: unsupported driver %q", ErrInvalidArgument, s.cfg.Driver)
+	if err := sqliteCheckpoint(ctx, s.db); err != nil {
+		return err
 	}
+	if _, err := s.db.ExecContext(ctx, sqliteVacuumSQL); err != nil {
+		return fmt.Errorf("metric: vacuum sqlite database: %w", err)
+	}
+	// VACUUM and optimize can populate the WAL. Checkpoint around optimize so
+	// the reported physical size reflects the completed reclamation.
+	if err := sqliteCheckpoint(ctx, s.db); err != nil {
+		return err
+	}
+	if err := optimizeSQLite(ctx, s.db); err != nil {
+		return err
+	}
+	return sqliteCheckpoint(ctx, s.db)
 }
 
 // cleanupOrphanedMetricData removes rows whose metric definition no longer
@@ -355,130 +306,4 @@ func optimizeSQLite(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("metric: optimize sqlite query planner: %w", err)
 	}
 	return nil
-}
-
-func (s *Store) optimizeMySQLTables(ctx context.Context, query string) error {
-	rows, err := s.db.QueryContext(ctx, query)
-	if err != nil {
-		return fmt.Errorf("metric: optimize MySQL metric tables: %w", err)
-	}
-
-	var resultErrors []error
-	for rows.Next() {
-		var table, operation, messageType, message string
-		if err := rows.Scan(&table, &operation, &messageType, &message); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("metric: scan MySQL optimize result: %w", err)
-		}
-		if err := mysqlOptimizeResultError(table, messageType, message); err != nil {
-			resultErrors = append(resultErrors, err)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return fmt.Errorf("metric: read MySQL optimize results: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("metric: close MySQL optimize results: %w", err)
-	}
-	return errors.Join(resultErrors...)
-}
-
-func mysqlOptimizeResultError(table, messageType, message string) error {
-	if !strings.EqualFold(strings.TrimSpace(messageType), "error") {
-		return nil
-	}
-	table = strings.TrimSpace(table)
-	if table == "" {
-		table = "unknown table"
-	}
-	message = strings.TrimSpace(message)
-	if message == "" {
-		message = "unknown error"
-	}
-	return fmt.Errorf("metric: optimize MySQL table %s: %s", table, message)
-}
-
-func maintenanceActionFor(driver Driver) MaintenanceAction {
-	switch driver {
-	case DriverSQLite:
-		return MaintenanceVacuum
-	case DriverMySQL:
-		return MaintenanceOptimize
-	case DriverPostgreSQL:
-		return MaintenanceVacuumFull
-	default:
-		return ""
-	}
-}
-
-func managedStorageSizeQuery(driver Driver, t tables) (string, []any, error) {
-	names := managedTableNames(t)
-	d := newDialect(driver)
-	placeholders := make([]string, len(names))
-	for i := range names {
-		placeholders[i] = d.placeholder(i + 1)
-	}
-	inClause := strings.Join(placeholders, ", ")
-	switch driver {
-	case DriverMySQL:
-		return fmt.Sprintf(`SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0)
-FROM information_schema.TABLES
-WHERE TABLE_SCHEMA = DATABASE()
-	  AND TABLE_NAME IN (%s)`, inClause), stringsToAny(names), nil
-	case DriverPostgreSQL:
-		for i := range names {
-			names[i] = strings.ToLower(names[i])
-		}
-		return fmt.Sprintf(`SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)
-FROM pg_catalog.pg_class AS c
-JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
-WHERE n.nspname = current_schema()
-	  AND c.relname IN (%s)`, inClause), stringsToAny(names), nil
-	default:
-		return "", nil, fmt.Errorf("%w: storage-size query is unavailable for driver %q", ErrInvalidArgument, driver)
-	}
-}
-
-func managedReclaimQuery(driver Driver, t tables) (string, error) {
-	names := managedTableNames(t)
-	switch driver {
-	case DriverSQLite:
-		return sqliteVacuumSQL, nil
-	case DriverMySQL:
-		for i := range names {
-			names[i] = quoteMaintenanceIdentifier(driver, names[i])
-		}
-		return "OPTIMIZE TABLE " + strings.Join(names, ", "), nil
-	case DriverPostgreSQL:
-		for i := range names {
-			names[i] = quoteMaintenanceIdentifier(driver, strings.ToLower(names[i]))
-		}
-		return "VACUUM (FULL, ANALYZE) " + strings.Join(names, ", "), nil
-	default:
-		return "", fmt.Errorf("%w: reclaim query is unavailable for driver %q", ErrInvalidArgument, driver)
-	}
-}
-
-func managedTableNames(t tables) []string {
-	names := []string{t.definitions, t.points, t.rollups}
-	if t.watermarks != "" {
-		names = append(names, t.watermarks)
-	}
-	return names
-}
-
-func quoteMaintenanceIdentifier(driver Driver, identifier string) string {
-	if driver == DriverMySQL {
-		return "`" + strings.ReplaceAll(identifier, "`", "``") + "`"
-	}
-	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
-}
-
-func stringsToAny(values []string) []any {
-	args := make([]any, len(values))
-	for i := range values {
-		args[i] = values[i]
-	}
-	return args
 }

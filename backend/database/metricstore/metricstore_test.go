@@ -105,10 +105,8 @@ func TestBuildMetricConfigAlwaysEnablesDownsampling(t *testing.T) {
 
 func TestBuildMetricConfigUsesFixedSQLiteConnectionStrategy(t *testing.T) {
 	cfg, err := buildMetricConfig(&MetricStoreConfig{
-		Driver:       "sqlite",
-		DSN:          "./data/metrics.db",
-		MaxOpenConns: 99,
-		MaxIdleConns: 88,
+		Driver: "sqlite",
+		DSN:    "./data/metrics.db",
 	}, false)
 	if err != nil {
 		t.Fatalf("build metric config: %v", err)

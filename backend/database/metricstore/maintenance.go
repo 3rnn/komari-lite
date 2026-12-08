@@ -8,14 +8,9 @@ import (
 	"github.com/komari-monitor/komari/pkg/metric"
 )
 
-var (
-	ErrStoreNotInitialized = errors.New("metric store not initialized")
-	ErrStoreBusy           = errors.New("metric store is busy")
-)
+var ErrStoreNotInitialized = errors.New("metric store not initialized")
 
 // StorageInfo describes the physical storage owned by the active metric store.
-// Size remains useful even when the store points at an external database because
-// pkg/metric limits its query to the three tables managed by this Store.
 type StorageInfo struct {
 	Driver metric.Driver
 	Action metric.MaintenanceAction
@@ -23,9 +18,7 @@ type StorageInfo struct {
 	Files  *metric.SQLiteFileSizes
 }
 
-// MaintenanceResult keeps measurement failures separate from the maintenance
-// error. A database may allow table maintenance while denying catalog queries,
-// and callers should still be able to report that the operation succeeded.
+// MaintenanceResult keeps measurement failures separate from the maintenance error.
 type MaintenanceResult struct {
 	Driver          metric.Driver
 	Action          metric.MaintenanceAction
@@ -36,7 +29,7 @@ type MaintenanceResult struct {
 }
 
 // InspectStorage reads physical storage information while preventing a store
-// reload from closing the active connection underneath the query.
+// close from closing the active connection underneath the query.
 func InspectStorage(ctx context.Context) (StorageInfo, error) {
 	if err := storeOperations.AcquireShared(ctx); err != nil {
 		return StorageInfo{}, fmt.Errorf("wait for metric store operations before inspection: %w", err)
@@ -54,16 +47,11 @@ func InspectStorage(ctx context.Context) (StorageInfo, error) {
 		Driver: activeStore.Driver(),
 		Action: activeStore.MaintenanceAction(),
 	}
-	if info.Driver == metric.DriverSQLite {
-		files, err := activeStore.SQLiteFiles(ctx)
-		info.Size = files.Total()
-		if err == nil {
-			info.Files = &files
-		}
-		return info, err
+	files, err := activeStore.SQLiteFiles(ctx)
+	info.Size = files.Total()
+	if err == nil {
+		info.Files = &files
 	}
-	size, err := activeStore.StorageSize(ctx)
-	info.Size = size
 	return info, err
 }
 

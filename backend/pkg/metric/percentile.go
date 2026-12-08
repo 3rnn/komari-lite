@@ -1,9 +1,6 @@
 package metric
 
-import (
-	"strconv"
-	"strings"
-)
+import "strconv"
 
 // Pxx builds the Aggregation for an arbitrary percentile. The argument is a
 // percentage in (0,100): Pxx(99.9) -> "p99.9", Pxx(50) -> "p50". The fixed
@@ -55,22 +52,4 @@ func parsePercentile(agg Aggregation) (float64, bool) {
 func isPercentile(agg Aggregation) bool {
 	_, ok := parsePercentile(agg)
 	return ok
-}
-
-// percentileFractionString renders the fraction for SQL percentile_cont, e.g.
-// "p99.9" -> "0.999". Trailing zeros are trimmed for stable SQL text.
-//
-// percentileFractionString Required to convert percentile aggregation to SQL percentile_cont
-// Decimal string, with trailing zeros removed to keep the SQL text stable.
-func percentileFractionString(agg Aggregation) (string, bool) {
-	f, ok := parsePercentile(agg)
-	if !ok {
-		return "", false
-	}
-	s := strconv.FormatFloat(f, 'f', -1, 64)
-	if !strings.Contains(s, ".") {
-		// f is in (0,1) so this should not happen, but guard anyway.
-		s = strconv.FormatFloat(f, 'f', 1, 64)
-	}
-	return s, true
 }

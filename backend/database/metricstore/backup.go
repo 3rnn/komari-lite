@@ -3,8 +3,6 @@ package metricstore
 import (
 	"context"
 	"fmt"
-
-	"github.com/komari-monitor/komari/pkg/metric"
 )
 
 // BackupSQLite keeps the active Store stable while producing a consistent
@@ -20,9 +18,6 @@ func BackupSQLite(ctx context.Context, destination string) error {
 	activeStore := store
 	if activeStore == nil {
 		return fmt.Errorf("metric store not initialized")
-	}
-	if activeStore.Driver() != metric.DriverSQLite {
-		return fmt.Errorf("complete historical backup is only available for the SQLite metric store")
 	}
 	return activeStore.BackupSQLite(ctx, destination)
 }

@@ -101,12 +101,9 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	if cfg.Driver == DriverSQLite {
-		var err error
-		cfg, err = prepareSQLiteConfig(cfg)
-		if err != nil {
-			return nil, err
-		}
+	cfg, err := prepareSQLiteConfig(cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	heavyReadConcurrency := cfg.HeavyReadConcurrency
@@ -121,7 +118,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	}
 	s := &Store{
 		cfg:     cfg,
-		dialect: newDialect(cfg.Driver),
+		dialect: sqliteDialect{},
 		tables: tables{
 			definitions:  tableName(cfg.TablePrefix, "definitions"),
 			points:       tableName(cfg.TablePrefix, "points"),
@@ -144,7 +141,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if cfg.DB != nil {
 		s.db = cfg.DB
 	} else {
-		db, err := sql.Open(cfg.driverName(), cfg.DSN)
+		db, err := sql.Open("sqlite3", cfg.DSN)
 		if err != nil {
 			return nil, err
 		}
@@ -169,13 +166,11 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		return nil, err
 	}
 
-	if cfg.Driver == DriverSQLite {
-		if err := s.configureSQLitePool(ctx, s.db, 1, cfg.SQLite.CacheSizeKB); err != nil {
-			if s.ownedDB {
-				_ = s.db.Close()
-			}
-			return nil, err
+	if err := s.configureSQLitePool(ctx, s.db, 1, cfg.SQLite.CacheSizeKB); err != nil {
+		if s.ownedDB {
+			_ = s.db.Close()
 		}
+		return nil, err
 	}
 
 	if cfg.AutoMigrate {
@@ -183,7 +178,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 			s.closeDBs()
 			return nil, err
 		}
-	} else if cfg.Driver == DriverSQLite {
+	} else {
 		pointType, err := sqliteObjectType(ctx, s.db, s.tables.points)
 		if err != nil {
 			s.closeDBs()
@@ -229,12 +224,12 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	// Open the optional read pool only after migrations finish. This keeps a
 	// second SQLite connection from holding stale schema state or read locks
 	// while an existing database is upgraded atomically.
-	if cfg.Driver == DriverSQLite && cfg.SQLite.ReadPoolSize > 1 && cfg.DB == nil && !isMemoryDSN(cfg.DSN) {
+	if cfg.SQLite.ReadPoolSize > 1 && cfg.DB == nil && !isMemoryDSN(cfg.DSN) {
 		// The primary connection uses BEGIN IMMEDIATE to serialize writers. Reads
 		// need a deferred transaction so a V4 hot/block snapshot does not reserve
 		// the write lock while it is being decoded.
 		readDSN := setSQLiteDSNParam(cfg.DSN, "_txlock", "deferred")
-		readDB, err := sql.Open(cfg.driverName(), readDSN)
+		readDB, err := sql.Open("sqlite3", readDSN)
 		if err != nil {
 			if s.ownedDB {
 				_ = s.db.Close()
@@ -1160,7 +1155,7 @@ type queryExecer interface {
 // the exact same predicate inside the owning transaction before deleting.
 func (s *Store) deleteRows(ctx context.Context, q queryExecer, table, where string, args ...any) (int64, error) {
 	var count int64
-	countedView := s.cfg.Driver == DriverSQLite && s.sqliteStorageV3 &&
+	countedView := s.sqliteStorageV3 &&
 		(table == s.tables.points || table == s.tables.rollups)
 	if countedView {
 		if err := q.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, table, where), args...).Scan(&count); err != nil {
@@ -1178,7 +1173,7 @@ func (s *Store) deleteRows(ctx context.Context, q queryExecer, table, where stri
 }
 
 func (s *Store) pruneUnusedSQLiteSeries(ctx context.Context, q queryExecer) error {
-	if s.cfg.Driver != DriverSQLite || !s.sqliteStorageV3 {
+	if !s.sqliteStorageV3 {
 		return nil
 	}
 	blockPredicate := ""
@@ -1226,14 +1221,14 @@ func (s *Store) writeBatch(ctx context.Context, ex execer, points []Point) error
 }
 
 func (s *Store) pointUpsertSQL(rowCount int) string {
-	if s.cfg.Driver == DriverSQLite && s.sqliteStorageV3 {
+	if s.sqliteStorageV3 {
 		return buildInsertPointsSQL(s.tables.points, sqliteDialect{}, rowCount, "")
 	}
 	return s.dialect.upsertPointSQL(s.tables, rowCount)
 }
 
 func (s *Store) rollupUpsertSQL() string {
-	if s.cfg.Driver == DriverSQLite && s.sqliteStorageV3 {
+	if s.sqliteStorageV3 {
 		return buildUpsertRollupSQL(s.tables.rollups, sqliteDialect{}, "")
 	}
 	return s.dialect.upsertRollupSQL(s.tables)
@@ -1430,17 +1425,7 @@ func (s *Store) MetricTagValues(ctx context.Context, metricName, tagName string)
 		}
 	}
 
-	var expression string
-	switch s.cfg.Driver {
-	case DriverSQLite:
-		expression = fmt.Sprintf("json_extract(tags, '$.%s')", tagName)
-	case DriverMySQL:
-		expression = fmt.Sprintf("JSON_UNQUOTE(JSON_EXTRACT(tags, '$.%s'))", tagName)
-	case DriverPostgreSQL:
-		expression = fmt.Sprintf("tags ->> '%s'", tagName)
-	default:
-		return nil, fmt.Errorf("%w: unsupported driver %q", ErrInvalidArgument, s.cfg.Driver)
-	}
+	expression := fmt.Sprintf("json_extract(tags, '$.%s')", tagName)
 
 	placeholder := s.dialect.placeholder(1)
 	var sqlText string
@@ -1497,17 +1482,7 @@ func (s *Store) MetricEntityTagValues(ctx context.Context, metricName, tagName s
 		}
 	}
 
-	var expression string
-	switch s.cfg.Driver {
-	case DriverSQLite:
-		expression = fmt.Sprintf("json_extract(tags, '$.%s')", tagName)
-	case DriverMySQL:
-		expression = fmt.Sprintf("JSON_UNQUOTE(JSON_EXTRACT(tags, '$.%s'))", tagName)
-	case DriverPostgreSQL:
-		expression = fmt.Sprintf("tags ->> '%s'", tagName)
-	default:
-		return nil, fmt.Errorf("%w: unsupported driver %q", ErrInvalidArgument, s.cfg.Driver)
-	}
+	expression := fmt.Sprintf("json_extract(tags, '$.%s')", tagName)
 
 	placeholder := s.dialect.placeholder(1)
 	var sqlText string
@@ -1771,7 +1746,7 @@ func (s *Store) Aggregate(ctx context.Context, query AggregateQuery) ([]Aggregat
 	// a time bucket so large ranges don't pull every raw point into memory.
 	// Percentiles, first/last and rate need the ordered raw series, so those fall
 	// back to the in-memory aggregator.
-	if valueExpr, ok := sqlAggValueExpr(s.cfg.Driver, query.Aggregation); ok && !s.sqliteStorageV4 {
+	if valueExpr, ok := sqlAggValueExpr(query.Aggregation); ok && !s.sqliteStorageV4 {
 		return s.aggregateInSQL(ctx, query, valueExpr)
 	}
 	// In-memory fallback. Strip the embedded raw-point Limit/Offset so the full
@@ -2122,11 +2097,7 @@ func isUniqueViolation(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	switch {
-	case strings.Contains(msg, "unique constraint"): // sqlite, postgres
-		return true
-	case strings.Contains(msg, "duplicate entry"): // mysql
-		return true
-	case strings.Contains(msg, "duplicate key"): // postgres
+	case strings.Contains(msg, "unique constraint"):
 		return true
 	case strings.Contains(msg, "constraint failed"): // sqlite variants
 		return true

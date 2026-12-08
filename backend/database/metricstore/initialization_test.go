@@ -1,35 +1,18 @@
 package metricstore
 
 import (
+	"strings"
 	"testing"
-	"time"
 )
 
-func TestStartupStoreContextAllowsLongSQLiteMigration(t *testing.T) {
-	ctx, cancel := startupStoreContext(&MetricStoreConfig{
-		Driver: "sqlite",
-		DSN:    "./data/metrics.db",
-	})
-	defer cancel()
-
-	if deadline, ok := ctx.Deadline(); ok {
-		t.Fatalf("SQLite startup migration has unexpected deadline %v", deadline)
-	}
-}
-
-func TestStartupStoreContextBoundsRemoteInitialization(t *testing.T) {
-	ctx, cancel := startupStoreContext(&MetricStoreConfig{
-		Driver: "postgresql",
-		DSN:    "postgres://localhost/komari",
-	})
-	defer cancel()
-
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		t.Fatal("remote metric store initialization has no deadline")
-	}
-	remaining := time.Until(deadline)
-	if remaining <= 0 || remaining > externalStoreInitTimeout {
-		t.Fatalf("remote initialization deadline remaining = %v", remaining)
+func TestBuildMetricConfigRejectsExternalDrivers(t *testing.T) {
+	for _, driver := range []string{"mysql", "postgresql", "postgres", " PostgreSQL "} {
+		_, err := buildMetricConfig(&MetricStoreConfig{
+			Driver: driver,
+			DSN:    "user:pass@tcp(localhost:3306)/komari",
+		}, false)
+		if err == nil || !strings.Contains(err.Error(), "no longer supported") {
+			t.Fatalf("driver %q: error = %v, want unsupported external metric database", driver, err)
+		}
 	}
 }
