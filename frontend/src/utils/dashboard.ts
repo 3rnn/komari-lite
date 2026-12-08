@@ -213,6 +213,7 @@ export function shortDashboardDay(day: string, locale: string): string {
   const parsed = new Date(`${day}T00:00:00+08:00`);
   if (Number.isNaN(parsed.getTime())) return day;
   return new Intl.DateTimeFormat(locale, {
+    timeZone: "Asia/Shanghai",
     month: "numeric",
     day: "numeric",
   }).format(parsed);
