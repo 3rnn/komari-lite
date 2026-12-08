@@ -1,0 +1,53 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to create, vX.Y.Z
+        required: true
+      theme_base:
+        description: Commit or tag whose Glass theme is installed on the hosts being upgraded
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      THEME_BASE: ${{ inputs.theme_base }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            agent/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Refuse an existing tag or a version that does not match the source
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ! git rev-parse -q --verify "refs/tags/$VERSION"
+          grep -q "\"${VERSION#v}\"" backend/utils/version.go
+          grep -q "\"version\": \"${VERSION#v}\"" frontend/package.json
+      - run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - run: bash scripts/build-release.sh "$VERSION" "$RUNNER_TEMP/release" "$THEME_BASE"
+      - run: |
+          gh release create "$VERSION" "$RUNNER_TEMP"/release/* \
+            --target "$GITHUB_SHA" \
+            --title "Komari Lite $VERSION" \
+            --notes-file RELEASE_NOTES.md
