@@ -2,13 +2,10 @@ import { adminRequestInvalidated, getAdminRevocationGeneration, revokeAdminSessi
 
 export type Account = {
   logged_in: boolean;
-  sso_id: string;
-  sso_type: string;
   username: string;
   uuid: string;
   "2fa_enabled": boolean;
   language?: string;
-  color?: string;
 };
 
 export type AccountPreferences = {
@@ -80,7 +77,7 @@ export async function fetchAccount(
   if (!isLatest()) throw new DOMException("Account request superseded", "AbortError");
   if (response.status === 401) {
     revokeAdminSession();
-    return { logged_in: false, uuid: "", username: "", sso_id: "", sso_type: "", "2fa_enabled": false };
+    return { logged_in: false, uuid: "", username: "", "2fa_enabled": false };
   }
   if (!response.ok) {
     throw new Error(`Failed to fetch account data (${response.status})`);

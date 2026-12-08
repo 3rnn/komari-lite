@@ -25,13 +25,6 @@ var allowedPreferenceLanguages = map[string]struct{}{
 	"id-ID": {},
 }
 
-var allowedPreferenceColors = map[string]struct{}{
-	"gray": {}, "gold": {}, "bronze": {}, "brown": {}, "yellow": {}, "amber": {},
-	"orange": {}, "tomato": {}, "red": {}, "ruby": {}, "crimson": {}, "pink": {},
-	"plum": {}, "purple": {}, "violet": {}, "iris": {}, "indigo": {}, "blue": {},
-	"cyan": {}, "teal": {}, "jade": {}, "green": {}, "grass": {}, "lime": {},
-	"mint": {}, "sky": {},
-}
 
 // CheckPassword Check whether the password is correct
 //
@@ -128,7 +121,7 @@ func GetUserByUUID(uuid string) (user models.User, err error) {
 	return user, nil
 }
 
-func UpdateUser(uuid string, name, password, sso_type *string) error {
+func UpdateUser(uuid string, name, password *string) error {
 	db := dbcore.GetDBInstance()
 	// Check if user exists
 	var existingUser models.User
@@ -143,9 +136,6 @@ func UpdateUser(uuid string, name, password, sso_type *string) error {
 	if password != nil {
 		updates["passwd"] = hashPasswd(*password)
 	}
-	if sso_type != nil {
-		updates["sso_type"] = *sso_type
-	}
 	updates["updated_at"] = time.Now().UTC()
 	err := db.Model(&models.User{}).Where("uuid = ?", uuid).Updates(updates).Error
 	if err != nil {
@@ -158,37 +148,24 @@ func UpdateUser(uuid string, name, password, sso_type *string) error {
 }
 
 // UpdateUserPreferences updates only the UI preferences owned by one account.
-func UpdateUserPreferences(uuid string, language, color *string) error {
-	return UpdateUserPreferencesWithDB(dbcore.GetDBInstance(), uuid, language, color)
+func UpdateUserPreferences(uuid, language string) error {
+	return UpdateUserPreferencesWithDB(dbcore.GetDBInstance(), uuid, language)
 }
 
-func UpdateUserPreferencesWithDB(db *gorm.DB, uuid string, language, color *string) error {
+func UpdateUserPreferencesWithDB(db *gorm.DB, uuid, language string) error {
 	uuid = strings.TrimSpace(uuid)
 	if uuid == "" {
 		return fmt.Errorf("user UUID is required")
 	}
+	language = strings.TrimSpace(language)
+	if _, ok := allowedPreferenceLanguages[language]; !ok {
+		return fmt.Errorf("unsupported language preference")
+	}
 
-	updates := make(map[string]interface{}, 3)
-	if language != nil {
-		normalized := strings.TrimSpace(*language)
-		if _, ok := allowedPreferenceLanguages[normalized]; !ok {
-			return fmt.Errorf("unsupported language preference")
-		}
-		updates["language"] = normalized
-	}
-	if color != nil {
-		normalized := strings.TrimSpace(*color)
-		if _, ok := allowedPreferenceColors[normalized]; !ok {
-			return fmt.Errorf("unsupported color preference")
-		}
-		updates["color"] = normalized
-	}
-	if len(updates) == 0 {
-		return fmt.Errorf("at least one preference is required")
-	}
-	updates["updated_at"] = time.Now().UTC()
-
-	result := db.Model(&models.User{}).Where("uuid = ?", uuid).Updates(updates)
+	result := db.Model(&models.User{}).Where("uuid = ?", uuid).Updates(map[string]interface{}{
+		"language":   language,
+		"updated_at": time.Now().UTC(),
+	})
 	if result.Error != nil {
 		return result.Error
 	}
