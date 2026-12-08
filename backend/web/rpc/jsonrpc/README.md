@@ -113,7 +113,7 @@ There is no longer a per-resource gin handler layer for these methods.
 
 | Namespace | Methods (files) |
 | --- | --- |
-| `admin` | Client CRUD and deployment; ping tasks; sessions/settings/weights; notifications (load/offline/traffic); providers (messageSender/oidc); dashboard (settings/alerts/cache/latency/packet loss); metrics; database; preferences; system (logs/tests) |
+| `admin` | Client CRUD and deployment; ping tasks; sessions/settings/weights; notifications (load/offline/traffic); providers (messageSender); dashboard (settings/alerts/cache/latency/packet loss); metrics; database; preferences; system (logs/tests) |
 | `public` | getMe, getNodesInformation, getPublicSettings, getVersion, getClientRecentRecords, getRecordsByUUID, getPingRecords, getPublicPingTasks, recordVisitorEvent |
 | `client` | getPingTasks, uploadPingResult, taskResult |
 
@@ -135,7 +135,7 @@ r.GET("/api/admin/client/:uuid", jsonRpc.Bind("admin:getClient", jsonRpc.WithPat
 
 ### Interfaces Remaining as REST (Not Through the RPC Bridge)
 
-Binary, streaming, redirect, and special-authorization interfaces remain in `web/api/admin` (2fa/theme settings/backup/update/oauth/https/traffic calibration/download),
-`web/api/public` (login/logout/oauth/mjpeg, agent distribution and installers), and `web/api/client` (report WS+POST, v2 RPC, uploadBasicInfo, runtime config, AutoDiscovery registration).
+Binary, streaming, redirect, and special-authorization interfaces remain in `web/api/admin` (2fa/theme settings/backup/update/https/traffic calibration/download),
+`web/api/public` (login/logout/mjpeg, agent distribution and installers), and `web/api/client` (report WS+POST, v2 RPC, uploadBasicInfo, runtime config, AutoDiscovery registration).
 
 The core agent v1/v2 report-ingestion logic is now shared in `web/api/client/ingest.go`.

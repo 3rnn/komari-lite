@@ -128,38 +128,6 @@ func GetUserByUUID(uuid string) (user models.User, err error) {
 	return user, nil
 }
 
-// Get users via SSO messages
-func GetUserBySSO(ssoID string) (user models.User, err error) {
-	db := dbcore.GetDBInstance()
-
-	// First try to find an existing user
-	err = db.Where("sso_id = ?", ssoID).First(&user).Error
-	if err == nil {
-		return user, nil
-	}
-
-	// If the user cannot be found, return an explicit error message
-	return models.User{}, fmt.Errorf("User not found: %s", ssoID)
-}
-
-func BindingExternalAccount(uuid string, sso_id string) error {
-	db := dbcore.GetDBInstance()
-	err := db.Model(&models.User{}).Where("uuid = ?", uuid).Update("sso_id", sso_id).Error
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func UnbindExternalAccount(uuid string) error {
-	db := dbcore.GetDBInstance()
-	err := db.Model(&models.User{}).Where("uuid = ?", uuid).Update("sso_id", "").Error
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 func UpdateUser(uuid string, name, password, sso_type *string) error {
 	db := dbcore.GetDBInstance()
 	// Check if user exists

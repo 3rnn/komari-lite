@@ -46,8 +46,6 @@ func TestRestrictedControllerRoutes(t *testing.T) {
 	for _, route := range []string{
 		"POST /api/login",
 		"GET /api/me",
-		"GET /api/oauth",
-		"GET /api/oauth_callback",
 		"GET " + APIPath + "/auth",
 		"GET " + APIPath + "/status",
 		"POST " + APIPath + "/retry",

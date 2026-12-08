@@ -629,7 +629,6 @@
     "account_status_failed": "Unable to verify your login status. Check the connection and try again.",
     "desc": "Log in to the Komari Lite control panel.",
     "logging_in": "Logging in...",
-    "login_with": "Login with {{provider}}",
     "network_error": "The login service is temporarily unavailable. Try again shortly.",
     "password": "Password",
     "password_placeholder": "Enter your password",

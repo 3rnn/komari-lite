@@ -23,7 +23,6 @@ Each row says how a user reaches the feature and what evidence proves it works.
 | First-run install | keep | `/install` | Fresh data dir reaches login; no password printed in logs |
 | Password login, logout, sessions | keep | `/admin`, `/admin/settings/account-security` | Login sets session cookie; `/api/me` identifies the user; logout invalidates it |
 | Two-factor authentication | keep | `/admin/settings/account-security` | Enable, login with code, disable requires current code |
-| OAuth login (generic OIDC, GitHub, QQ) | review | No admin UI; backend routes `/api/oauth*`, `/api/admin/settings/oidc` only | OAuth round trip binds an account |
 | Dashboard | keep | `/admin` | Panels load from `/api/admin/dashboard` |
 | Nodes: add, edit, remove, order, token, install command | keep | `/admin/servers` | New node gets a pinned `install.sh` command; Agent connects and reports |
 | Node billing, price tags, traffic allowance and calibration | review | `/admin/servers` edit dialog | Values round-trip and show on `/` |

@@ -43,8 +43,6 @@ func registerPublicRoutes(r *gin.Engine) {
 	r.POST("/api/login", public_api.Login)
 	r.GET("/api/logout", public_api.Logout)
 	r.POST("/api/logout", public_api.PostLogout)
-	r.GET("/api/oauth", public_api.OAuth)
-	r.GET("/api/oauth_callback", public_api.OAuthCallback)
 	r.GET("/api/mjpeg_live", public_api.MjpegLiveHandler)
 	// /api/clients is a WebSocket endpoint: clients send "get" or "get <uuid>" for online nodes and latest reports.
 	// It is not JSON-RPC, so keep its WebSocket handler.
@@ -133,13 +131,6 @@ func registerAdminRoutes(r *gin.Engine) {
 		twoFactor.POST("/disable", api.RequireSensitive2FA(), admin.Disable2FA)
 	}
 
-	// OAuth2 account binding uses a redirect, so keep its REST handler.
-	oauth2 := g.Group("/oauth2")
-	{
-		oauth2.GET("/bind", admin.BindingExternalAccount)
-		oauth2.POST("/unbind", admin.UnbindExternalAccount)
-	}
-
 	// --- Bind all remaining JSON endpoints to RPC2 ---
 
 	// settings
@@ -149,8 +140,6 @@ func registerAdminRoutes(r *gin.Engine) {
 		settings.POST("/", jsonRpc.Bind("admin:editSettings"))
 		settings.GET("/dashboard", jsonRpc.Bind("admin:getDashboardSettings"))
 		settings.POST("/dashboard", jsonRpc.Bind("admin:setDashboardSettings", jsonRpc.WithMessage("settings saved")))
-		settings.POST("/oidc", jsonRpc.Bind("admin:setOidcProvider"))
-		settings.GET("/oidc", jsonRpc.Bind("admin:getOidcProvider", jsonRpc.WithQuery("provider")))
 		settings.POST("/message-sender", jsonRpc.Bind("admin:setMessageSenderProvider"))
 		settings.GET("/message-sender", jsonRpc.Bind("admin:getMessageSenderProvider", jsonRpc.WithQuery("provider")))
 	}

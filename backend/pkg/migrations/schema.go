@@ -110,7 +110,7 @@ func migrateMainBaseline(db *gorm.DB) error {
 		&models.MetricCleanupJob{}, &models.OfflineNotification{},
 		&models.TrafficReportNotification{}, &models.TrafficDailyLedger{},
 		&models.TrafficCalibrationAdjustment{}, &models.PingTask{},
-		&models.PingLossNotification{}, &models.OidcProvider{},
+		&models.PingLossNotification{}, &legacyOidcProvider{},
 		&models.MessageSenderProvider{}, &models.ThemeConfiguration{},
 		&models.Session{},
 	); err != nil {

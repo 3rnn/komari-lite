@@ -63,8 +63,6 @@ type UpgradeStatus = {
 };
 
 type LoginMethods = {
-  oauth_enabled: boolean;
-  oauth_provider: string;
   password_login_enabled: boolean;
 };
 
