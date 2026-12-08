@@ -102,11 +102,8 @@ func publicGetMe(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcE
 		"username":    u.Username,
 		"logged_in":   true,
 		"uuid":        u.UUID,
-		"sso_type":    u.SSOType,
-		"sso_id":      u.SSOID,
 		"2fa_enabled": u.TwoFactor != "",
 		"language":    u.Language,
-		"color":       u.Color,
 	}, nil
 }
 

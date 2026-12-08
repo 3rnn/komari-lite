@@ -20,7 +20,6 @@ func TestPublicGetMeReturnsAccountPreferences(t *testing.T) {
 			UUID:     "user-1",
 			Username: "admin",
 			Language: "zh-CN",
-			Color:    "jade",
 		},
 	})
 
@@ -29,13 +28,12 @@ func TestPublicGetMeReturnsAccountPreferences(t *testing.T) {
 	account, ok := result.(map[string]any)
 	require.True(t, ok)
 	require.Equal(t, "zh-CN", account["language"])
-	require.Equal(t, "jade", account["color"])
 }
 
 func TestAccountPreferenceUpdateRequiresUserSession(t *testing.T) {
 	_, rpcErr := adminUpdateAccountPreferences(
 		context.Background(),
-		&rpc.JsonRpcRequest{Params: map[string]any{"color": "jade"}},
+		&rpc.JsonRpcRequest{Params: map[string]any{"language": "en-US"}},
 	)
 	require.NotNil(t, rpcErr)
 	require.Equal(t, rpc.PermissionDenied, rpcErr.Code)

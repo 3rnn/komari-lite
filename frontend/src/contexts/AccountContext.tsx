@@ -34,7 +34,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
   React.useEffect(() => subscribeAdminRevocation(() => {
     requestSequence.current++;
     accountIdentity.current = null;
-    setAccount({ logged_in: false, uuid: "", username: "", sso_id: "", sso_type: "", "2fa_enabled": false });
+    setAccount({ logged_in: false, uuid: "", username: "", "2fa_enabled": false });
     setError(null);
     setLoading(false);
   }), []);
@@ -83,7 +83,6 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
               ...(preferences.language
                 ? { language: preferences.language }
                 : {}),
-              ...(preferences.color ? { color: preferences.color } : {}),
             }
           : current,
       );
