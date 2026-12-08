@@ -48,10 +48,7 @@ type MigrationStatus = {
 
 type Me = { logged_in: boolean; username: string };
 type AuthStatus = RestrictedAuthStatus & Me;
-type LoginMethods = Pick<
-  RestrictedAuthStatus,
-  "oauth_enabled" | "oauth_provider" | "password_login_enabled"
->;
+type LoginMethods = Pick<RestrictedAuthStatus, "password_login_enabled">;
 type APIResponse<T> = { status: "success" | "error"; message: string; data?: T };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

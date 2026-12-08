@@ -88,8 +88,6 @@ var publicPaths = []string{
 	"/api/public",
 	"/api/login",
 	"/api/me",
-	"/api/oauth",
-	"/api/oauth_callback",
 	"/api/version",
 	"/api/recent",
 	"/api/admin",    // Handled by RequireRole

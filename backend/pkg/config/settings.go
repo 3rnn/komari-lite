@@ -29,11 +29,8 @@ type Settings struct {
 	EulaAccepted           bool   `json:"eula_accepted" default:"false"`
 	BaseScriptsURLKey      string `json:"base_scripts_url" default:""`
 	// GeoIP configuration
-	GeoIpEnabled  bool   `json:"geo_ip_enabled" default:"false"`
-	GeoIpProvider string `json:"geo_ip_provider" default:"ipinfo"` // empty, mmdb, ip-api, geojs
-	// OAuth configuration
-	OAuthEnabled          bool   `json:"o_auth_enabled" default:"false"`
-	OAuthProvider         string `json:"o_auth_provider" default:"github"`
+	GeoIpEnabled          bool   `json:"geo_ip_enabled" default:"false"`
+	GeoIpProvider         string `json:"geo_ip_provider" default:"ipinfo"` // empty, mmdb, ip-api, geojs
 	DisablePasswordLogin  bool   `json:"disable_password_login" default:"false"`
 	CloudflareTunnelToken string `json:"cloudflare_tunnel_token" default:""`
 	HTTPSEnabled          bool   `json:"https_enabled" default:"false"`
@@ -81,8 +78,6 @@ const (
 	BaseScriptsURLKey        = "base_scripts_url"
 	GeoIpEnabledKey          = "geo_ip_enabled"
 	GeoIpProviderKey         = "geo_ip_provider"
-	OAuthEnabledKey          = "o_auth_enabled"
-	OAuthProviderKey         = "o_auth_provider"
 	DisablePasswordLoginKey  = "disable_password_login"
 	CloudflareTunnelTokenKey = "cloudflare_tunnel_token"
 	HTTPSEnabledKey          = "https_enabled"

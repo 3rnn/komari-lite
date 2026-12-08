@@ -51,7 +51,7 @@ func TestMetricConfigValidatesSelectedDriverAgainstDSN(t *testing.T) {
 	}
 }
 
-func TestRestrictedControllerOnlyRegistersLoginOAuthAndUpgradeAPIs(t *testing.T) {
+func TestRestrictedControllerOnlyRegistersLoginAndUpgradeAPIs(t *testing.T) {
 	db := setupConfigDB(t)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -67,8 +67,6 @@ func TestRestrictedControllerOnlyRegistersLoginOAuthAndUpgradeAPIs(t *testing.T)
 	for _, route := range []string{
 		"POST /api/login",
 		"GET /api/me",
-		"GET /api/oauth",
-		"GET /api/oauth_callback",
 		"GET " + APIPath + "/auth",
 		"GET " + APIPath + "/status",
 		"POST " + APIPath + "/cleanup",

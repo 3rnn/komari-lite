@@ -66,25 +66,12 @@ func TestLiteFiltersNeverBlockRegisteredRoutes(t *testing.T) {
 		if staticAssetExts[strings.ToLower(path.Ext(requestPath))] {
 			continue
 		}
-		if litePolicyDisabledRoutes[requestPath] {
-			continue
-		}
 		w := httptest.NewRecorder()
 		filter.ServeHTTP(w, httptest.NewRequest(route.Method, requestPath, nil))
 		if w.Code == 404 {
 			t.Errorf("%s %s is still registered but the monitor-build filter answers 404", route.Method, route.Path)
 		}
 	}
-}
-
-// litePolicyDisabledRoutes is an explicit exception: OAuth/OIDC login is part of the login subsystem
-// and disabled by lite policy, not treated as a removed feature (its frontend entry point is also gone).
-var litePolicyDisabledRoutes = map[string]bool{
-	"/api/oauth":               true,
-	"/api/oauth_callback":      true,
-	"/api/admin/oauth2/bind":   true,
-	"/api/admin/oauth2/unbind": true,
-	"/api/admin/settings/oidc": true,
 }
 
 // fillRouteParams swaps gin's routing parameter placeholder for the requestable literal.

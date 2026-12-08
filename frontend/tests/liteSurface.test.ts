@@ -13,6 +13,7 @@ test("external SSO surfaces are gone from the admin UI", () => {
     "sign-on settings page should be deleted",
   );
   assert.doesNotMatch(read("src/components/Login.tsx"), /\/api\/oauth/);
+  assert.doesNotMatch(read("src/components/RestrictedLoginDialog.tsx"), /\/api\/oauth|oauth_/);
   assert.doesNotMatch(read("src/pages/admin/account.tsx"), /oauth2\/(bind|unbind)/);
   assert.doesNotMatch(read("tests/../src/routes.ts"), /sign-on/);
   const accountSecurity = read("src/pages/admin/settings/account-security.tsx");

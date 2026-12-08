@@ -118,7 +118,6 @@ const InnerLayout = () => {
       });
   }
   
-  // SSO helper functions.
   return (
     <Flex gap="4" direction="column" align="stretch">
       <Flex gap="4" direction="column" className="w-full">

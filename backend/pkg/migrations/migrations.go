@@ -92,6 +92,15 @@ type legacyPingTask struct {
 	Clients string `gorm:"column:clients"`
 }
 
+type legacyOidcProvider struct {
+	Name     string `json:"name" gorm:"primaryKey;unique;not null"`
+	Addition string `json:"addition" gorm:"type:longtext" default:"{}"`
+}
+
+func (legacyOidcProvider) TableName() string {
+	return "oidc_providers"
+}
+
 type Context struct {
 	DB *gorm.DB
 }
@@ -217,7 +226,7 @@ func migrateLegacyLoadNotification(db *gorm.DB) error {
 }
 
 func migrateLegacyOidcConfig(db *gorm.DB) error {
-	if db.Migrator().HasTable(&models.OidcProvider{}) {
+	if db.Migrator().HasTable(&legacyOidcProvider{}) {
 		return nil
 	}
 
@@ -230,7 +239,7 @@ func migrateLegacyOidcConfig(db *gorm.DB) error {
 		return fmt.Errorf("get legacy OIDC config: %w", err)
 	}
 
-	if err := db.AutoMigrate(&models.OidcProvider{}); err != nil {
+	if err := db.AutoMigrate(&legacyOidcProvider{}); err != nil {
 		return err
 	}
 	addition, err := json.Marshal(map[string]string{
@@ -240,7 +249,7 @@ func migrateLegacyOidcConfig(db *gorm.DB) error {
 	if err != nil {
 		return fmt.Errorf("marshal legacy OIDC config: %w", err)
 	}
-	if err := db.Save(&models.OidcProvider{
+	if err := db.Save(&legacyOidcProvider{
 		Name:     "github",
 		Addition: string(addition),
 	}).Error; err != nil {

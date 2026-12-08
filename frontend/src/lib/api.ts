@@ -15,8 +15,6 @@ export interface SettingsResponse {
   auto_order_new_clients_by_region: boolean;
   geo_ip_enabled: boolean;
   geo_ip_provider: string;
-  o_auth_provider: string;
-  o_auth_enabled: boolean;
   custom_head: string;
   CreatedAt: string;
   UpdatedAt: string;
@@ -32,8 +30,6 @@ const createDefaultSettings = (): SettingsResponse => ({
   auto_order_new_clients_by_region: false,
   geo_ip_enabled: false,
   geo_ip_provider: "",
-  o_auth_provider: "",
-  o_auth_enabled: false,
   custom_head: "",
   CreatedAt: "",
   UpdatedAt: "",

@@ -1,10 +1,10 @@
-go_comment_lines=4545
-frontend_comment_lines=419
+go_comment_lines=4477
+frontend_comment_lines=418
 frontend_timers=48
 frontend_use_effect=104
 check_suppressions=10
 glass_stale_hashed_bundles=34
-large_source_files=22
+large_source_files=21
 markdown_files=25
 progress_logs=1
 agents_md_lines=92

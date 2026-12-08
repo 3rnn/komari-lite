@@ -17,7 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database"
 	"github.com/komari-monitor/komari/database/accounts"
 	"github.com/komari-monitor/komari/database/auditlog"
 	"github.com/komari-monitor/komari/database/dbcore"
@@ -37,7 +36,6 @@ import (
 	"github.com/komari-monitor/komari/utils/notifier"
 	"github.com/komari-monitor/komari/web/api"
 	installweb "github.com/komari-monitor/komari/web/install"
-	"github.com/komari-monitor/komari/web/oauth"
 	frontendpublic "github.com/komari-monitor/komari/web/public"
 	"github.com/komari-monitor/komari/web/router"
 	"github.com/komari-monitor/komari/web/security"
@@ -55,7 +53,7 @@ type cleanupFunc struct {
 
 // App explicitly models the startup lifecycle of the server.
 //
-// Previously, RunServer combined directory creation, database and metric-store initialization, GeoIP, scheduled jobs, notifications, OAuth,
+// Previously, RunServer combined directory creation, database and metric-store initialization, GeoIP, scheduled jobs, notifications,
 // Gin middleware, routing, HTTP startup, and shutdown in one function.
 // Its startup order was implicit, asynchronous initialization ran too early and swallowed errors, and shutdown was incomplete.
 //
@@ -63,7 +61,7 @@ type cleanupFunc struct {
 //
 //	Bootstrap       infrastructure: directories, database, configuration snapshot
 //	InitStores      storage: metric store
-//	InitProviders   external providers: OAuth (synchronous, required by routes), GeoIP, messaging
+//	InitProviders   external providers: GeoIP, messaging
 //	StartBackground scheduled jobs
 //	BuildRouter     Gin engine and routes
 //	Run             start HTTP and block until a signal arrives
@@ -72,12 +70,11 @@ type cleanupFunc struct {
 // Each stage returns errors so the caller can abort startup. Resources register cleanup functions on a
 // cleanup stack; shutdown releases them in last-in, first-out (LIFO) order.
 type App struct {
-	settings   *config.Settings
-	engine     *gin.Engine
-	server     *http.Server
-	reload     *ReloadManager
-	dbReady    bool
-	oauthReady bool
+	settings *config.Settings
+	engine   *gin.Engine
+	server   *http.Server
+	reload   *ReloadManager
+	dbReady  bool
 
 	cleanups []cleanupFunc
 }
@@ -226,11 +223,8 @@ func (a *App) CommitRestore() error {
 
 // InitProviders initializes external providers.
 //
-// OAuth must initialize synchronously before HTTP starts accepting requests; otherwise oauth.CurrentProvider()
-// may be nil. GeoIP and messaging may initialize in the background.
+// GeoIP and messaging may initialize in the background.
 func (a *App) InitProviders() error {
-	a.initOAuth()
-
 	// GeoIP: may involve downloading/loading mmdb and performing in the background to avoid slow startup.
 	go geoip.InitGeoIp()
 	a.addCleanup("geoip", func(context.Context) error {
@@ -244,24 +238,6 @@ func (a *App) InitProviders() error {
 	})
 
 	return nil
-}
-
-// initOAuth initializes the provider once. The restricted upgrade server also
-// needs OAuth login, so provider setup may happen before the normal provider
-// stage without registering duplicate cleanup work.
-func (a *App) initOAuth() {
-	if a.oauthReady {
-		return
-	}
-	if err := oauth.Initialize(); err != nil {
-		// Keep password login available when an OAuth provider is misconfigured.
-		logger.Errorf("server", "Failed to initialize OAuth provider: %v", err)
-		auditlog.EventLog("error", fmt.Sprintf("Failed to initialize OAuth provider: %v", err))
-	}
-	a.oauthReady = true
-	a.addCleanup("oauth", func(context.Context) error {
-		return oauth.Shutdown()
-	})
 }
 
 func (a *App) LegacyUpgradeRequired() (bool, migrations.LegacyMonitoringSummary, error) {
@@ -367,7 +343,6 @@ func (a *App) RunInstallGuide() (bool, error) {
 // address. It returns only after the migration finishes and the restricted
 // listener has released the port, or after shutdown/interruption.
 func (a *App) RunLegacyUpgrade(summary migrations.LegacyMonitoringSummary) (bool, error) {
-	a.initOAuth()
 	controller := upgradeweb.NewController(dbcore.GetDBInstance(), summary)
 	controller.Activate()
 	defer controller.Deactivate()
@@ -442,7 +417,6 @@ func (a *App) RunLegacyUpgrade(summary migrations.LegacyMonitoringSummary) (bool
 // progress. Normal application routes remain unavailable until validation
 // succeeds and the restricted listener releases the port.
 func (a *App) RunMetricStorageUpgrade(summary metric.SQLiteMigrationSummary) (bool, error) {
-	a.initOAuth()
 	controller := storageupdateweb.NewController(summary)
 	controller.Activate()
 	defer controller.Deactivate()
@@ -532,24 +506,6 @@ func (a *App) StartBackground() error {
 
 // registerReloadHandlers registers previously scattered config.Subscribe to the reload manager.
 func (a *App) registerReloadHandlers(cors *security.CorsController) {
-	// Switch OAuth providers.
-	a.reload.Register("oauth-provider", func(event config.ConfigEvent) {
-		if ok, t := config.IsChangedT[string](event, config.OAuthProviderKey); ok {
-			if t == "" || t == "none" {
-				t = "github"
-			}
-			oidcProvider, err := database.GetOidcConfigByName(t)
-			if err != nil {
-				logger.Errorf("server", "Failed to get OIDC provider config: %v", err)
-				return
-			}
-			logger.Infof("server", "Using %s as OIDC provider", oidcProvider.Name)
-			if err := oauth.LoadProvider(oidcProvider.Name, oidcProvider.Addition); err != nil {
-				auditlog.EventLog("error", fmt.Sprintf("Failed to load OIDC provider: %v", err))
-			}
-		}
-	})
-
 	// Switch GeoIP providers.
 	a.reload.Register("geoip-provider", func(event config.ConfigEvent) {
 		if event.IsChanged(config.GeoIpProviderKey) {

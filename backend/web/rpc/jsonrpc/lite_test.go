@@ -33,16 +33,7 @@ func TestLiteDenylistNeverBlocksRegisteredMethods(t *testing.T) {
 	if len(registered) == 0 {
 		t.Fatal("method registry is empty; the guard would pass vacuously")
 	}
-	// OAuth/OIDC login configuration is an explicit exception: lite policy disables this login subsystem
-	// (and removes its frontend entry point), rather than treating it as deleted.
-	policyDisabled := map[string]bool{
-		"admin:getOidcProvider": true,
-		"admin:setOidcProvider": true,
-	}
 	for _, name := range registered {
-		if policyDisabled[name] {
-			continue
-		}
 		resp := Dispatch(context.Background(), &rpc.ContextMeta{Permission: "admin"}, &rpc.JsonRpcRequest{Method: name})
 		if resp.Error != nil && resp.Error.Code == -32601 {
 			t.Errorf("method %q is still registered but the monitor-build denylist refuses it", name)
