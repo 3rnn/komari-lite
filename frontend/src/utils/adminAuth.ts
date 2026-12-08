@@ -1,4 +1,3 @@
-import { allowedColors, type Colors } from "../contexts/ThemeContext.ts";
 import { adminRequestInvalidated, getAdminRevocationGeneration, revokeAdminSession } from "./adminRevocation.ts";
 
 export type Account = {
@@ -14,7 +13,6 @@ export type Account = {
 
 export type AccountPreferences = {
   language?: string;
-  color?: Colors;
 };
 
 const supportedAccountLanguages = new Set([
@@ -31,12 +29,6 @@ export function normalizeAccountPreferenceLanguage(language?: string | null) {
   // The panel offers English and Simplified Chinese; historic preferences fall back to the existing locale.
   if (lower === "zh" || lower.startsWith("zh-")) return "zh-CN";
   return "";
-}
-
-export function normalizeAccountPreferenceColor(
-  color?: string | null,
-): Colors | "" {
-  return allowedColors.includes(color as Colors) ? (color as Colors) : "";
 }
 
 export type AdminAuthView = "loading" | "error" | "login" | "admin";

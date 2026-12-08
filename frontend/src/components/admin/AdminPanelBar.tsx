@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
-import ColorSwitch from "../ColorSwitch";
 import ThemeSwitch from "../ThemeSwitch";
 import KomariLiteBrand from "../KomariLiteBrand";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -471,7 +470,6 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
               className="shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               <ThemeSwitch />
-              <ColorSwitch />
               <IconButton variant="soft" color="orange" onClick={logout}>
                 <ExitIcon />
               </IconButton>

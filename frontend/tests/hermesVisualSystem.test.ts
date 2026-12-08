@@ -5,12 +5,12 @@ import test from "node:test";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const css = read("../src/global.css");
 
-test("new visitors start with the dark jade Komari palette without removing appearance controls", () => {
+test("new visitors start dark with one fixed accent and keep appearance controls", () => {
   const theme = read("../src/contexts/ThemeContext.ts");
   assert.match(theme, /appearance:\s*"dark" as Appearance/);
-  assert.match(theme, /color:\s*"jade" as Colors/);
+  assert.match(theme, /ACCENT_COLOR\s*=\s*"blue"/);
   assert.match(theme, /allowedAppearances\s*=\s*\["light", "dark", "system"\]/);
-  assert.match(theme, /allowedColors\s*=\s*\[/);
+  assert.doesNotMatch(theme, /allowedColors|setColor/);
 });
 
 test("shared visual tokens distinguish background, surface, border and muted text in both modes", () => {
