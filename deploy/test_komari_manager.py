@@ -35,13 +35,16 @@ class ManagerTests(unittest.TestCase):
         self.candidate.write_text('#!/bin/sh\nexit 0\n')
         self.candidate.chmod(0o755)
         self.sha = hashlib.sha256(self.candidate.read_bytes()).hexdigest()
+        self.systemctl = self.base / 'systemctl'
+        self.systemctl.write_text('#!/bin/sh\nexit 0\n')
+        self.systemctl.chmod(0o755)
         # tmpdir defaults 0700, root-owned; nobody cannot traverse it in fixture,
         # so fake service/HTTP startup rather than executing the fixture binary.
         self.user = pwd.getpwnam('nobody').pw_name
 
     def args(self, action='install', **overrides):
         defaults = dict(action=action, root=str(self.root), state_dir=str(self.state),
-                        unit_dir=str(self.units), service='komari.service', systemctl='/usr/bin/true',
+                        unit_dir=str(self.units), service='komari.service', systemctl=str(self.systemctl),
                         listen='127.0.0.1:25774', http_base='http://127.0.0.1:25774',
                         binary=str(self.candidate), sha256=self.sha, theme_bundle=None,
                         theme_sha256=None, service_user=self.user, hostname=None,
@@ -74,7 +77,7 @@ class ManagerTests(unittest.TestCase):
         self.assertFalse(self.root.stat().st_mode & 0o022)
         self.assertFalse((self.root/'data'/'komari.db').exists())
         gate.assert_called_once()
-        command.assert_any_call(['/usr/bin/true', 'enable', '--now', 'komari.service'])
+        command.assert_any_call([str(self.systemctl), 'enable', '--now', 'komari.service'])
         first_run.assert_called_once_with(args)
         effective.assert_called_once()
         self.assertIn('Group=nogroup', (self.units/'komari.service').read_text())
@@ -156,7 +159,7 @@ class ManagerTests(unittest.TestCase):
                 self.manager.install(args)
         self.assertTrue((self.root/'data').is_dir())
         self.assertTrue((self.root/'komari').is_symlink())
-        self.assertEqual(command.call_args.args[0], ['/usr/bin/true', 'stop', 'komari.service'])
+        self.assertEqual(command.call_args.args[0], [str(self.systemctl), 'stop', 'komari.service'])
 
     def test_first_run_rejects_wrong_state(self):
         args = self.args()
