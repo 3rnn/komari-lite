@@ -34,7 +34,6 @@ Each row says how a user reaches the feature and what evidence proves it works.
 | Site settings, favicon | keep | `/admin/settings/site` | Title and favicon change on `/` |
 | Dashboard settings | keep | `/admin/settings/dashboard` | Settings persist and apply |
 | Data storage: retention, database size, vacuum | keep | `/admin/settings/metrics` | Size reported; retention change persists |
-| Metrics on MySQL or PostgreSQL | review | `/admin/settings/metrics` | Panel runs against the external database |
 | In-panel HTTPS certificates | review | No admin UI; backend routes `/api/admin/settings/https*` only. A reverse proxy terminates TLS in practice | Certificate reload serves TLS |
 | GeoIP database update | review | `/admin/settings/general` | `/api/admin/test/geoip` resolves an address |
 | Backup download and restore | keep | `/admin/settings/site` | Downloaded backup restores on a fresh instance |

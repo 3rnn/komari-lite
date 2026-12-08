@@ -17,7 +17,6 @@ import (
 
 var (
 	store             *metric.Store
-	storeFingerprint  string
 	storeMu           sync.RWMutex
 	storeInitMu       sync.Mutex
 	storeOperations   = newStoreOperationGate()
@@ -32,7 +31,6 @@ const (
 	// served from rollups after compaction.
 	DefaultRollupRawRetention   = 15 * time.Minute
 	DefaultRollupFinestTier     = time.Minute
-	externalStoreInitTimeout    = 30 * time.Second
 	checkpointRetryTimeout      = time.Second
 	backgroundCheckpointTimeout = 10 * time.Second
 	metricWALCheckpointLimit    = 64 * 1024 * 1024
@@ -41,13 +39,11 @@ const (
 // MetricStoreConfig saves the metric store configuration.
 //
 // Note: metric store is now always enabled (the old metric_store_enabled switch is deprecated).
-// SQLite (./data/metrics.db) is used by default when not explicitly configured.
+// Metrics are stored in the local SQLite database (./data/metrics.db by default).
 type MetricStoreConfig struct {
-	Driver       string `json:"metric_db_driver" default:"sqlite"`         // Database type: sqlite, mysql, postgresql
-	DSN          string `json:"metric_db_dsn" default:"./data/metrics.db"` // Database connection string
-	TablePrefix  string `json:"metric_table_prefix" default:"metric_"`     // table name prefix
-	MaxOpenConns int    `json:"metric_max_open_conns" default:"25"`        // Maximum number of connections
-	MaxIdleConns int    `json:"metric_max_idle_conns" default:"5"`         // Maximum number of idle connections
+	Driver      string `json:"metric_db_driver" default:"sqlite"`
+	DSN         string `json:"metric_db_dsn" default:"./data/metrics.db"`
+	TablePrefix string `json:"metric_table_prefix" default:"metric_"`
 }
 
 // MetricStoreConfigKeys configuration keys
@@ -61,19 +57,14 @@ const (
 	// created by releases that allowed downsampling to be disabled.
 	MetricDownsamplingEnabledKey = "metric_downsampling_enabled"
 	MetricTablePrefixKey         = "metric_table_prefix"
-	MetricMaxOpenConnsKey        = "metric_max_open_conns"
-	MetricMaxIdleConnsKey        = "metric_max_idle_conns"
-	// MigrationTargetKey records the target fingerprint (driver+dsn) of the last successful startup migration.
-	// When the target changes (such as switching from SQLite to MySQL/PostgreSQL), starting a migration will
-	// Re-execute and move the data from the previous target database to the new target metrics database.
-	MigrationTargetKey = "metric_migration_target"
 )
 
 // buildMetricConfig constructs the underlying metric.Config from MetricStoreConfig.
-// autoMigrate controls whether to automatically create a table when Open: true during formal initialization/hot reloading.
-// It is false when only doing connection testing (the schema is not written to avoid side effects on the target database).
+// autoMigrate controls whether Open creates or migrates the schema; it is false for read-only inspection.
 func buildMetricConfig(cfg *MetricStoreConfig, autoMigrate bool) (metric.Config, error) {
-	driver := ResolveDriverFromConfig(cfg.Driver, cfg.DSN)
+	if err := ensureSQLiteDriver(cfg.Driver); err != nil {
+		return metric.Config{}, err
+	}
 
 	tablePrefix := cfg.TablePrefix
 	if tablePrefix == "" {
@@ -87,50 +78,31 @@ func buildMetricConfig(cfg *MetricStoreConfig, autoMigrate bool) (metric.Config,
 	opts = append(opts, metric.WithHeavyReadConcurrency(resources.HeavyReadConcurrent))
 	opts = append(opts, metric.WithRollupPolicy(defaultRollupPolicy()))
 
-	switch driver {
-	case metric.DriverSQLite:
-		dsn := cfg.DSN
-		if dsn == "" || dsn == "./data/metrics.db" {
-			// Note: cache=shared is intentionally not used. SQLite shared cache mode uses table-level locks,
-			// When one connection holds a read lock and another connection attempts to write, it will return immediately.
-			// SQLITE_LOCKED ("database table is locked"), and busy_timeout
-			// The table-level lock on the shared cache is invalid, and an error will inevitably be reported during migration when it is concurrent with front-end query/real-time writing.
-			// _txlock=immediate allows the write lock to be acquired at the beginning of the write transaction to avoid lock upgrade deadlock.
-			dsn = "file:./data/metrics.db?mode=rwc&_txlock=immediate"
-		} else {
-			// When users customize DSN, strip cache=shared to avoid the above table-level locking problem.
-			dsn = stripSharedCache(dsn)
-		}
-		// SQLite serialized writes: fixed single write connection to avoid "database is locked" race,
-		// At the same time, enable an independent WAL read-only connection pool to improve front-end query concurrency (writes still use a single main connection).
-		// cfg.MaxOpenConns/MaxIdleConns is deliberately ignored here - multi-write connections for SQLite
-		// It will only introduce lock contention rather than improve throughput.
-		opts = append(opts,
-			metric.WithMaxOpenConns(1),
-			metric.WithMaxIdleConns(1),
-			metric.WithConnMaxLifetime(0),
-			metric.WithSQLiteCacheSizeKB(resources.WriterCacheKB),
-			metric.WithSQLiteReadCacheSizeKB(resources.ReaderCacheKB),
-			metric.WithSQLiteMMapSize(resources.MMapBytes),
-			metric.WithSQLiteReadPool(resources.ReadPoolSize),
-			metric.WithSQLiteHeavyReadConcurrency(resources.HeavyReadConcurrent),
-		)
-		return metric.SQLite(dsn, opts...), nil
-	case metric.DriverMySQL:
-		opts = append(opts,
-			metric.WithMaxOpenConns(cfg.MaxOpenConns),
-			metric.WithMaxIdleConns(cfg.MaxIdleConns),
-		)
-		return metric.MySQL(cfg.DSN, opts...), nil
-	case metric.DriverPostgreSQL:
-		opts = append(opts,
-			metric.WithMaxOpenConns(cfg.MaxOpenConns),
-			metric.WithMaxIdleConns(cfg.MaxIdleConns),
-		)
-		return metric.PostgreSQL(cfg.DSN, opts...), nil
-	default:
-		return metric.Config{}, fmt.Errorf("unsupported metric database driver: %s", cfg.Driver)
+	dsn := cfg.DSN
+	if dsn == "" || dsn == "./data/metrics.db" {
+		// Note: cache=shared is intentionally not used. SQLite shared cache mode uses table-level locks,
+		// When one connection holds a read lock and another connection attempts to write, it will return immediately.
+		// SQLITE_LOCKED ("database table is locked"), and busy_timeout
+		// The table-level lock on the shared cache is invalid, and an error will inevitably be reported during migration when it is concurrent with front-end query/real-time writing.
+		// _txlock=immediate allows the write lock to be acquired at the beginning of the write transaction to avoid lock upgrade deadlock.
+		dsn = "file:./data/metrics.db?mode=rwc&_txlock=immediate"
+	} else {
+		// When users customize DSN, strip cache=shared to avoid the above table-level locking problem.
+		dsn = stripSharedCache(dsn)
 	}
+	// SQLite serialized writes: fixed single write connection to avoid "database is locked" race,
+	// At the same time, enable an independent WAL read-only connection pool to improve front-end query concurrency (writes still use a single main connection).
+	opts = append(opts,
+		metric.WithMaxOpenConns(1),
+		metric.WithMaxIdleConns(1),
+		metric.WithConnMaxLifetime(0),
+		metric.WithSQLiteCacheSizeKB(resources.WriterCacheKB),
+		metric.WithSQLiteReadCacheSizeKB(resources.ReaderCacheKB),
+		metric.WithSQLiteMMapSize(resources.MMapBytes),
+		metric.WithSQLiteReadPool(resources.ReadPoolSize),
+		metric.WithSQLiteHeavyReadConcurrency(resources.HeavyReadConcurrent),
+	)
+	return metric.SQLite(dsn, opts...), nil
 }
 
 func defaultRollupPolicy() metric.RollupPolicy {
@@ -144,96 +116,13 @@ func defaultRollupPolicy() metric.RollupPolicy {
 	}
 }
 
-// ResolveDriverFromConfig automatically infers the metrics database type based on DSN; when DSN is unreliable
-// Fallback to the driver in the old configuration when identifying, to be compatible with existing configurations and non-conventional DSNs.
-func ResolveDriverFromConfig(configuredDriver, dsn string) metric.Driver {
-	if driver, ok := InferDriverFromDSN(dsn); ok {
-		return driver
+// ensureSQLiteDriver rejects a stored MySQL or PostgreSQL metric store configuration.
+func ensureSQLiteDriver(configuredDriver string) error {
+	switch strings.ToLower(strings.TrimSpace(configuredDriver)) {
+	case "mysql", "postgresql", "postgres":
+		return fmt.Errorf("metric database driver %q is no longer supported: metrics are stored only in the local SQLite database; set %s to \"sqlite\" and %s to \"./data/metrics.db\" (data in the external database is not migrated)", configuredDriver, MetricDBDriverKey, MetricDBDSNKey)
 	}
-
-	switch driver := metric.Driver(strings.ToLower(strings.TrimSpace(configuredDriver))); driver {
-	case metric.DriverSQLite, metric.DriverMySQL, metric.DriverPostgreSQL:
-		return driver
-	default:
-		return metric.DriverSQLite
-	}
-}
-
-// InferDriverFromDSN tries to infer the database type based on common DSN formats.
-// Returning ok=false indicates that the format is not clear enough and the caller should use the existing configuration as a fallback.
-func InferDriverFromDSN(dsn string) (metric.Driver, bool) {
-	raw := strings.TrimSpace(dsn)
-	if raw == "" {
-		return metric.DriverSQLite, true
-	}
-	lower := strings.ToLower(raw)
-
-	// PostgreSQL URL DSN: postgres://... or postgresql://...
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
-		return metric.DriverPostgreSQL, true
-	}
-
-	// SQLite common file/memory DSNs.
-	if raw == ":memory:" || strings.HasPrefix(lower, "file:") || strings.HasPrefix(lower, "sqlite://") || strings.HasPrefix(lower, "sqlite3://") {
-		return metric.DriverSQLite, true
-	}
-
-	// MySQL URL (although the go-sql-driver/mysql native DSN is not usually a URL, it is used here to give
-	// Type inference; connection tests still verify that the DSN is acceptable to the driver).
-	if strings.HasPrefix(lower, "mysql://") {
-		return metric.DriverMySQL, true
-	}
-
-	// PostgreSQL Keyword/Value DSN: host=... user=... dbname=...
-	if looksLikePostgreSQLKeyValueDSN(lower) {
-		return metric.DriverPostgreSQL, true
-	}
-
-	// go-sql-driver/mysql DSN: user:pass@tcp(host:3306)/db, user@unix(...)/db, user:pass@/db, etc.
-	if looksLikeMySQLDSN(lower) {
-		return metric.DriverMySQL, true
-	}
-
-	// SQLite path: ./data/metrics.db, /var/lib/metrics.sqlite3, metrics.sqlite, etc.
-	if looksLikeSQLitePath(lower) {
-		return metric.DriverSQLite, true
-	}
-
-	return "", false
-}
-
-func looksLikePostgreSQLKeyValueDSN(lower string) bool {
-	if !strings.Contains(lower, "=") || strings.Contains(lower, "://") {
-		return false
-	}
-	keys := []string{"host=", "user=", "password=", "dbname=", "port=", "sslmode="}
-	matched := 0
-	for _, key := range keys {
-		if strings.Contains(lower, key) {
-			matched++
-		}
-	}
-	// dbname= is basically a strong feature of PostgreSQL libpq DSN; otherwise matches at least two common keys.
-	return strings.Contains(lower, "dbname=") || matched >= 2
-}
-
-func looksLikeMySQLDSN(lower string) bool {
-	if strings.Contains(lower, "://") || strings.Contains(lower, " ") {
-		return false
-	}
-	if strings.Contains(lower, "@tcp(") || strings.Contains(lower, "@unix(") || strings.Contains(lower, "@/") {
-		return true
-	}
-	// Although user:pass@host/db, user@host/db are not recommended formats, they are obviously biased towards MySQL.
-	return strings.Contains(lower, "@") && strings.Contains(lower, "/")
-}
-
-func looksLikeSQLitePath(lower string) bool {
-	path := lower
-	if idx := strings.IndexAny(path, "?"); idx >= 0 {
-		path = path[:idx]
-	}
-	return strings.HasSuffix(path, ".db") || strings.HasSuffix(path, ".sqlite") || strings.HasSuffix(path, ".sqlite3")
+	return nil
 }
 
 // stripSharedCache Remove cache=shared parameter from SQLite DSN to avoid problems in shared cache mode
@@ -338,23 +227,6 @@ func OpenConfiguredStoreForMigration(ctx context.Context, progress metric.Migrat
 	return openStoreWithDefaultRetentionAndProgress(ctx, cfg, defaultBuiltinMetricRetentionDays, progress)
 }
 
-// TestConnection attempts to connect to the metrics database using the given configuration (does not affect the currently running store).
-// Only open the connection and ping, do not perform automatic table creation, and close the connection immediately after the connection is successful. Returns a readable error on failure.
-func TestConnection(ctx context.Context, cfg *MetricStoreConfig) error {
-	metricCfg, err := buildMetricConfig(cfg, false)
-	if err != nil {
-		return err
-	}
-
-	s, err := metric.Open(ctx, metricCfg)
-	if err != nil {
-		return err
-	}
-	defer s.Close()
-
-	return s.Ping(ctx)
-}
-
 // InitializeStore Initializes the metric store (called at startup, can be retried after failure or shutdown).
 func InitializeStore() error {
 	storeInitMu.Lock()
@@ -372,75 +244,17 @@ func InitializeStore() error {
 		return fmt.Errorf("failed to load metric store config: %w", err)
 	}
 
-	// SQLite V3/V4 migration can legitimately take longer than a connection
-	// timeout. Remote stores retain a bounded startup deadline.
-	ctx, cancel := startupStoreContext(cfg)
-	defer cancel()
-
-	s, err := openStore(ctx, cfg)
+	s, err := openStore(context.Background(), cfg)
 	if err != nil {
 		return err
 	}
 
 	storeMu.Lock()
 	store = s
-	storeFingerprint = targetFingerprint(cfg)
-	storeMu.Unlock()
-	resetRuntimeStatus(s.Driver())
-	clearStoreClosing()
-
-	logger.Infof("metricstore", "Metric store initialized successfully (driver=%s)", ResolveDriverFromConfig(cfg.Driver, cfg.DSN))
-	return nil
-}
-
-func startupStoreContext(cfg *MetricStoreConfig) (context.Context, context.CancelFunc) {
-	if ResolveDriverFromConfig(cfg.Driver, cfg.DSN) == metric.DriverSQLite {
-		return context.WithCancel(context.Background())
-	}
-	return context.WithTimeout(context.Background(), externalStoreInitTimeout)
-}
-
-// Reload hot-reloads the metric store according to the latest configuration without restarting the process.
-// Metric store is always enabled: open and create tables with new configuration (the connection has been Pinged internally to verify the connection),
-// After success, replace the running store and finally close the old instance. Any failure will leave the old store unchanged.
-//
-// Note: Reload only switches running connections and will not restore historical data in old targets (such as SQLite).
-// Move to a new target (such as MySQL/PostgreSQL). Cross-database data migration is started by migration
-// (RunStartupMigration) is automatically completed by target fingerprint on next startup.
-func Reload(ctx context.Context) error {
-	if err := storeOperations.Acquire(ctx); err != nil {
-		return fmt.Errorf("wait for metric store operations before reload: %w", err)
-	}
-	defer storeOperations.Release()
-	if isStoreClosing() {
-		return ErrStoreBusy
-	}
-
-	cfg, err := config.GetManyAs[MetricStoreConfig]()
-	if err != nil {
-		return fmt.Errorf("failed to load metric store config: %w", err)
-	}
-
-	// Open and create the table with the new configuration (the connection has been pinged internally).
-	s, err := openStore(ctx, cfg)
-	if err != nil {
-		return err
-	}
-
-	storeMu.Lock()
-	old := store
-	store = s
-	storeFingerprint = targetFingerprint(cfg)
 	storeMu.Unlock()
 	resetRuntimeStatus(s.Driver())
 
-	if old != nil {
-		if cerr := old.Close(); cerr != nil {
-			logger.Errorf("metricstore", "Failed to close previous metric store on reload: %v", cerr)
-		}
-	}
-
-	logger.Infof("metricstore", "Metric store reloaded successfully (driver=%s)", ResolveDriverFromConfig(cfg.Driver, cfg.DSN))
+	logger.Infof("metricstore", "Metric store initialized successfully")
 	return nil
 }
 
@@ -671,7 +485,7 @@ func checkpointLargeMetricWAL(ctx context.Context, activeStore *metric.Store) {
 }
 
 func checkpointMetricWALAbove(ctx context.Context, activeStore *metric.Store, limit int64) (bool, error) {
-	if activeStore.Driver() != metric.DriverSQLite || limit <= 0 {
+	if limit <= 0 {
 		return false, nil
 	}
 	files, err := activeStore.SQLiteFiles(ctx)
@@ -695,7 +509,7 @@ func finishCompactCycle(ctx context.Context, activeStore *metric.Store, now time
 	if _, err := activeStore.CleanupExpired(ctx, now); err != nil {
 		compactErrors = append(compactErrors, fmt.Errorf("clean up expired raw metrics: %w", err))
 	}
-	if activeStore.Driver() == metric.DriverSQLite && allowCheckpoint && !checkpointIsPending() {
+	if allowCheckpoint && !checkpointIsPending() {
 		files, err := activeStore.SQLiteFiles(ctx)
 		if err != nil {
 			logger.Warnf("metricstore", "Failed to inspect metric WAL after compaction: %v", err)
@@ -721,10 +535,6 @@ func retryMetricWALCheckpoint(ctx context.Context, activeStore *metric.Store, at
 	if !pending {
 		return false
 	}
-	if activeStore.Driver() != metric.DriverSQLite {
-		clearCheckpointForExternal(activeStore.Driver())
-		return true
-	}
 	if !quickDue {
 		return false
 	}
@@ -747,15 +557,9 @@ func retryMetricWALCheckpoint(ctx context.Context, activeStore *metric.Store, at
 	return true
 }
 
-// CloseStoreContext stops the asynchronous store migration before taking the
-// store write lock, so shutdown cannot wait forever on the migration's lease.
+// CloseStoreContext waits for in-flight store operations and closes the store.
 func CloseStoreContext(ctx context.Context) error {
-	if err := stopStoreMigrationForClose(ctx); err != nil {
-		clearStoreClosing()
-		return err
-	}
 	if err := storeOperations.Acquire(ctx); err != nil {
-		clearStoreClosing()
 		return fmt.Errorf("wait for metric store operations before close: %w", err)
 	}
 	defer storeOperations.Release()
@@ -766,11 +570,9 @@ func CloseStoreContext(ctx context.Context) error {
 	if store != nil {
 		err := store.Close()
 		store = nil
-		storeFingerprint = ""
 		resetRuntimeStatus("")
 		return err
 	}
-	storeFingerprint = ""
 	resetRuntimeStatus("")
 	return nil
 }
@@ -869,19 +671,6 @@ func WritePingRecord(ctx context.Context, rec models.PingRecord) error {
 			Value:      float64(rec.Value),
 			Tags:       tags,
 		},
-	}
-	if s.Driver() != metric.DriverSQLite {
-		loss := 0.0
-		if rec.Value < 0 {
-			loss = 1
-		}
-		points = append(points, metric.Point{
-			MetricName: MetricPingLoss,
-			EntityID:   entityID,
-			Timestamp:  ts,
-			Value:      loss,
-			Tags:       tags,
-		})
 	}
 
 	return s.WriteBatch(ctx, points)

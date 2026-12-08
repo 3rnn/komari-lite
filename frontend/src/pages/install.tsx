@@ -40,7 +40,7 @@ type APIResponse<T> = {
 };
 type InstallStatus = { state: string; required: boolean };
 const INSTALL_REDIRECT_DELAY_MS = 2500;
-const INSTALL_STEPS = ["welcome", "administrator", "site", "database", "confirm"];
+const INSTALL_STEPS = ["welcome", "administrator", "site", "confirm"];
 
 function InstallLayout({
   step,
@@ -83,18 +83,6 @@ function InstallLayout({
   );
 }
 
-function isSQLiteDSN(dsn: string): boolean {
-  const normalized = dsn.trim().toLowerCase();
-  return (
-    !normalized.startsWith("mysql://") &&
-    !normalized.startsWith("postgres://") &&
-    !normalized.startsWith("postgresql://") &&
-    !normalized.includes("@tcp(") &&
-    !normalized.includes("@unix(") &&
-    !normalized.includes("dbname=")
-  );
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/install${path}`, {
     ...init,
@@ -122,7 +110,6 @@ export default function Install() {
   const [description, setDescription] = useState(
     "A simple server monitor tool.",
   );
-  const [metricDSN, setMetricDSN] = useState("./data/metrics.db");
   const [busy, setBusy] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [restoreState, setRestoreState] = useState<UploadProgressState | null>(
@@ -185,14 +172,12 @@ export default function Install() {
       return setError(t("account.password_mismatch_error"));
     if (step === 2 && !sitename.trim())
       return setError(t("install.sitename_required"));
-    if (step === 3 && !metricDSN.trim())
-      return setError(t("install.dsn_required"));
-    setStep((current) => Math.min(current + 1, 4));
+    setStep((current) => Math.min(current + 1, 3));
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (step !== 4) return next();
+    if (step !== 3) return next();
     setBusy(true);
     setError("");
     try {
@@ -203,7 +188,6 @@ export default function Install() {
           password,
           sitename,
           description,
-          metric_dsn: metricDSN,
         }),
       });
       setReady(false);
@@ -434,33 +418,6 @@ export default function Install() {
             )}
             {step === 3 && (
               <Flex direction="column" gap="4">
-                <Flex align="center" gap="3">
-                  <div>
-                    <Heading size="5">{t("install.database_title")}</Heading>
-                    <Text size="2" color="gray">
-                      {t("settings.metrics.dsn_description")}
-                    </Text>
-                  </div>
-                </Flex>
-                <label>
-                  <Text as="div" size="2" weight="bold" mb="1">
-                    {t("settings.metrics.dsn_title")}
-                  </Text>
-                  <TextField.Root
-                    value={metricDSN}
-                    onChange={(event) => setMetricDSN(event.target.value)}
-                    autoFocus
-                  />
-                </label>
-                {isSQLiteDSN(metricDSN) ? (
-                  <Callout.Root color="amber" variant="surface">
-                    <Callout.Text>{t("install.sqlite_warning")}</Callout.Text>
-                  </Callout.Root>
-                ) : null}
-              </Flex>
-            )}
-            {step === 4 && (
-              <Flex direction="column" gap="4">
                 <Heading size="5">{t("install.confirm_title")}</Heading>
                 <Card variant="surface">
                   <Flex direction="column" gap="2">
@@ -471,11 +428,6 @@ export default function Install() {
                     <Text size="2">
                       <strong>{t("install.summary_sitename")}</strong>
                       {sitename}
-                    </Text>
-
-                    <Text size="2" className="break-all">
-                      <strong>{t("install.summary_dsn")}</strong>
-                      {metricDSN}
                     </Text>
                   </Flex>
                 </Card>
@@ -496,7 +448,7 @@ export default function Install() {
               <ArrowLeft size={16} />
               {t("install.back")}
             </Button>
-            {step < 4 ? (
+            {step < 3 ? (
               <Flex gap="3" direction={{ initial: "column", sm: "row" }}>
                 {step === 0 && (
                   <Button

@@ -139,13 +139,10 @@ func normalizeMetricStorageSettings() error {
 
 // InitStores initializes the metric store and performs the metrics migration.
 //
-// metric store is now always enabled (the old metric_store_enabled switch is deprecated):
-// Without explicit configuration, use SQLite (./data/metrics.db); otherwise use the configured MySQL/PostgreSQL database.
+// metric store is now always enabled (the old metric_store_enabled switch is deprecated) and uses SQLite (./data/metrics.db).
 // Initialization errors abort startup; there is no silent fallback to the legacy records table.
 //
-// After initialization, run the one-time metric-store migration, then the startup migration. If the metrics
-// backend changes (for example, from default SQLite to MySQL/PostgreSQL), migrate data from the previous
-// metrics target to the current one. Migration failures abort startup with an explicit error.
+// After initialization, run the one-time metric-store migration. Migration failures abort startup with an explicit error.
 func (a *App) InitStores() error {
 	if err := metricstore.InitializeStore(); err != nil {
 		auditlog.EventLog("error", fmt.Sprintf("Failed to initialize metric store: %v", err))
@@ -163,12 +160,6 @@ func (a *App) InitStores() error {
 		return fmt.Errorf("metric store one-shot migrations failed: %w", err)
 	}
 
-	// Migrate data from the previous metrics target when the storage backend changes; fail startup on error.
-	if err := metricstore.RunStartupMigration(); err != nil {
-		auditlog.EventLog("error", fmt.Sprintf("Metrics startup migration failed: %v", err))
-
-		return fmt.Errorf("metrics startup migration failed: %w", err)
-	}
 	processPendingMetricCleanupAtStartup(dbcore.GetDBInstance())
 	var registeredClients []models.Client
 	if err := dbcore.GetDBInstance().Select("uuid").Find(&registeredClients).Error; err != nil {

@@ -52,18 +52,6 @@ func (s *Store) Compact(ctx context.Context, now time.Time) (int, error) {
 // tier. When raw is retained forever it falls back to rebuilding tiers. It then
 // deletes data that has aged out of each retention window.
 //
-// The entire compaction is performed within a SERIALIZABLE transaction to
-// guarantee that the raw scan and the raw deletion observe the same snapshot.
-// Without this, the default isolation level on PostgreSQL/MySQL lets a point
-// inserted between the scan and the delete be deleted by the cutoff DELETE
-// without ever being folded into a rollup: the scan never saw it (it ran on an
-// earlier read), yet the DELETE (a fresh read) does. SERIALIZABLE makes the
-// scan acquire predicate/range protection so a concurrent write that would
-// otherwise slip into that gap either is excluded from the delete or forces a
-// serialization failure that we retry on a fresh snapshot. SQLite serializes
-// writes on a single connection, so its default isolation already provides this
-// guarantee and needs no escalation.
-//
 // Rollups are keyed by tag set as well as entity, so each distinct tag
 // combination (e.g. a GPU device_index) is summarized into its own series and
 // can be queried independently after the raw points are gone.
@@ -71,14 +59,6 @@ func (s *Store) Compact(ctx context.Context, now time.Time) (int, error) {
 // CompactMetric compresses individual metrics. When the original point retention period is limited, it will store the newly expired original points in this round
 // Propagate layer by layer as an increment; fall back to full reconstruction when the original points are permanently retained. Finally delete each retained window
 // Expired data.
-//
-// The entire compaction is performed within a SERIALIZABLE transaction to ensure raw scanning and raw deletion
-// See the same snapshot. Otherwise, under the default isolation level of PostgreSQL/MySQL, after scanning, delete
-// Old time points written before may still be deleted by cutoff without entering rollup: scan (older read)
-// Didn't see it, and delete (a new read) did. SERIALIZABLE lets scan for predicate/scope
-// guard so that such concurrent writes are either excluded from deletion or trigger a retryable serialization failure, by us
-// Try again on a new snapshot. SQLite serializes writes over a single connection, and its default isolation already provides this guarantee,
-// No need to raise the isolation level.
 func (s *Store) CompactMetric(ctx context.Context, metricName string, now time.Time) (int, error) {
 	if err := s.ensureOpen(); err != nil {
 		return 0, err
@@ -215,7 +195,7 @@ func (s *Store) compactMetricIncrementalChunk(ctx context.Context, metricName st
 }
 
 func (s *Store) compactMetricIncrementalChunkOnce(ctx context.Context, metricName string, now time.Time, policy RollupPolicy, obsoleteIntervals []time.Duration) (int, bool, error) {
-	tx, err := s.db.BeginTx(ctx, s.dialect.compactTxOptions())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, false, err
 	}
@@ -290,7 +270,7 @@ func (s *Store) sealSQLiteV4MetricInBatches(ctx context.Context, metricName stri
 		if end > len(pointSeries) {
 			end = len(pointSeries)
 		}
-		tx, err := s.db.BeginTx(ctx, s.dialect.compactTxOptions())
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
@@ -317,7 +297,7 @@ func (s *Store) sealSQLiteV4MetricInBatches(ctx context.Context, metricName stri
 		if end > len(rollupSeries) {
 			end = len(rollupSeries)
 		}
-		tx, err := s.db.BeginTx(ctx, s.dialect.compactTxOptions())
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
@@ -384,11 +364,7 @@ func (s *Store) oldestRawTimestampBeforeTx(ctx context.Context, tx *sql.Tx, metr
 //
 // compactMetricOnce performs a compaction attempt within a single transaction.
 func (s *Store) compactMetricOnce(ctx context.Context, metricName string, now time.Time, policy RollupPolicy, obsoleteIntervals []time.Duration) (int, error) {
-	// Use a transaction to ensure consistency between raw scan, rollup write, and
-	// raw deletion. The isolation level is backend-specific (SERIALIZABLE on
-	// PostgreSQL/MySQL, default on SQLite) so late-arriving points cannot be
-	// deleted without first being rolled up.
-	tx, err := s.db.BeginTx(ctx, s.dialect.compactTxOptions())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -444,8 +420,6 @@ func rollupIntervalsOutsidePolicy(configured, effective []RollupTier) []time.Dur
 // transaction. It matches on portable SQLSTATE codes and driver error text so
 // the package stays free of driver-specific error type imports:
 //
-//   - PostgreSQL: 40001 serialization_failure, 40P01 deadlock_detected.
-//   - MySQL: 1213 deadlock, 1205 lock wait timeout.
 //   - SQLite: SQLITE_BUSY / database is locked (only relevant with >1 conn).
 //
 // isRetryableSerializationError determines whether err is a transient serialization that should be retried on a new transaction
@@ -457,18 +431,6 @@ func isRetryableSerializationError(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	switch {
-	case strings.Contains(msg, "40001"): // postgres serialization_failure
-		return true
-	case strings.Contains(msg, "40p01"): // postgres deadlock_detected
-		return true
-	case strings.Contains(msg, "serialization failure"):
-		return true
-	case strings.Contains(msg, "could not serialize"):
-		return true
-	case strings.Contains(msg, "deadlock"): // mysql 1213, postgres text
-		return true
-	case strings.Contains(msg, "lock wait timeout"): // mysql 1205
-		return true
 	case strings.Contains(msg, "database is locked"): // sqlite busy
 		return true
 	case strings.Contains(msg, "database table is locked"): // sqlite busy

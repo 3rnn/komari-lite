@@ -223,9 +223,8 @@ func normalizePortableMetricConfig(ctx context.Context, db *sql.DB, objects map[
 		return nil
 	}
 	values := map[string]string{
-		"metric_db_driver":        `"sqlite"`,
-		"metric_db_dsn":           `"./data/metrics.db"`,
-		"metric_migration_target": `"sqlite|./data/metrics.db"`,
+		"metric_db_driver": `"sqlite"`,
+		"metric_db_dsn":    `"./data/metrics.db"`,
 	}
 	for key, value := range values {
 		if _, err := db.ExecContext(ctx, `INSERT INTO configs (key, value) VALUES (?, ?)
@@ -415,7 +414,7 @@ func DownloadBackup(c *gin.Context) {
 	}
 	if scope == backupScopeFull {
 		if err := metricstore.BackupSQLite(c.Request.Context(), filepath.Join(contentDir, "metrics.db")); err != nil {
-			api.RespondError(c, http.StatusUnprocessableEntity, "Could not create a full backup: "+err.Error()+". If you use MySQL/PostgreSQL, also use the database-native backup tools, or export configuration only.")
+			api.RespondError(c, http.StatusUnprocessableEntity, "Could not create a full backup: "+err.Error())
 			return
 		}
 	}

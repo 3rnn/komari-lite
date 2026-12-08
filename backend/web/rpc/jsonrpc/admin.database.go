@@ -13,10 +13,7 @@ import (
 	"github.com/komari-monitor/komari/pkg/rpc"
 )
 
-const (
-	databaseLocationLocal    = "local"
-	databaseLocationExternal = "external"
-)
+const databaseLocationLocal = "local"
 
 var databaseMaintenanceMu sync.Mutex
 
@@ -281,13 +278,10 @@ func maintainMonitoringDatabase(ctx context.Context) databaseMaintenanceResult {
 }
 
 func databaseLocationForDriver(driver metric.Driver) string {
-	if driver == metric.DriverSQLite {
-		return databaseLocationLocal
-	}
 	if driver == "" {
 		return ""
 	}
-	return databaseLocationExternal
+	return databaseLocationLocal
 }
 
 func localDatabaseTotal(statuses ...databaseStorageStatus) *int64 {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"math"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/komari-monitor/komari/database/accounts"
@@ -138,27 +137,6 @@ func adminGetSettings(_ context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonR
 	return cst, nil
 }
 
-// metricStoreConfigKeys lists independent metrics-database settings that trigger a connection test and hot reload.
-//
-// Note: metric_store_enabled is deprecated (metric store is always enabled) and is no longer included in this collection.
-var metricStoreConfigKeys = map[string]struct{}{
-	metricstore.MetricDBDriverKey:     {},
-	metricstore.MetricDBDSNKey:        {},
-	metricstore.MetricTablePrefixKey:  {},
-	metricstore.MetricMaxOpenConnsKey: {},
-	metricstore.MetricMaxIdleConnsKey: {},
-}
-
-// metricKeysTouched reports whether a settings change affects metrics-database configuration.
-func metricKeysTouched(cfg map[string]interface{}) bool {
-	for key := range cfg {
-		if _, ok := metricStoreConfigKeys[key]; ok {
-			return true
-		}
-	}
-	return false
-}
-
 func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	cfg := make(map[string]interface{})
 	if err := req.BindParams(&cfg); err != nil {
@@ -192,52 +170,13 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 	// startup normalizer keeps their persisted compatibility values fixed.
 	delete(cfg, config.LowResourceModeKey)
 	delete(cfg, metricstore.MetricDownsamplingEnabledKey)
-
-	// If metrics-database settings changed, test the merged current and proposed configuration before saving.
-	// The metric store is always enabled, so test connectivity whenever a metrics setting is touched
-	// to avoid persisting an invalid connection string.
-	touchedMetric := metricKeysTouched(cfg)
-	if touchedMetric {
-		// The database type is no longer explicitly selected by the front-end, but is automatically inferred from the DSN and written back to the configuration.
-		// Makes subsequent connection tests, hot reloads, and initializations all use the same driver.
-		if v, ok := cfg[metricstore.MetricDBDSNKey]; ok {
-			if dsn, ok := v.(string); ok {
-				dsn = strings.TrimSpace(dsn)
-				cfg[metricstore.MetricDBDSNKey] = dsn
-				if driver, inferred := metricstore.InferDriverFromDSN(dsn); inferred {
-					cfg[metricstore.MetricDBDriverKey] = string(driver)
-				}
-			}
-		}
-
-		merged, err := mergedMetricConfig(cfg)
-		if err != nil {
-			return nil, rpc.MakeError(rpc.InternalError, "Failed to resolve metric store config: "+err.Error(), nil)
-		}
-		testCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		if err := metricstore.TestConnection(testCtx, merged); err != nil {
-			cancel()
-			return nil, rpc.MakeError(rpc.InvalidParams,
-				"Metrics database connection test failed: "+err.Error(), nil)
-		}
-		cancel()
-	}
+	delete(cfg, metricstore.MetricDBDriverKey)
+	delete(cfg, metricstore.MetricDBDSNKey)
+	delete(cfg, metricstore.MetricTablePrefixKey)
 
 	if err := config.SetMany(cfg); err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to update settings: "+err.Error(), nil)
 	}
-	// Settings are now saved; hot-reload the metric store without restarting. Connectivity was tested above.
-	// Report any unexpected hot-reload failure to the user.
-	if touchedMetric {
-		reloadCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		if err := metricstore.Reload(reloadCtx); err != nil {
-			cancel()
-			return nil, rpc.MakeError(rpc.InternalError,
-				"Settings saved but metrics database hot reload failed: "+err.Error(), nil)
-		}
-		cancel()
-	}
-
 	message := "update settings: "
 	for key := range cfg {
 		message += key + ", "
@@ -257,70 +196,6 @@ func normalizeAdminDefaultPageSize(raw any) (int, bool) {
 		return 0, false
 	}
 	return int(value), true
-}
-
-// mergedMetricConfig combines persisted metric-store settings with the changes in this request.
-// The result is the proposed configuration used for a connection test before saving.
-func mergedMetricConfig(cfg map[string]interface{}) (*metricstore.MetricStoreConfig, error) {
-	merged, err := config.GetManyAs[metricstore.MetricStoreConfig]()
-	if err != nil {
-		return nil, err
-	}
-
-	if v, ok := cfg[metricstore.MetricDBDriverKey]; ok {
-		if s, ok := v.(string); ok {
-			merged.Driver = s
-		}
-	}
-
-	if v, ok := cfg[metricstore.MetricDBDSNKey]; ok {
-		if s, ok := v.(string); ok {
-			merged.DSN = s
-		}
-	}
-	if v, ok := cfg[metricstore.MetricTablePrefixKey]; ok {
-		if s, ok := v.(string); ok {
-			merged.TablePrefix = s
-		}
-	}
-	if v, ok := cfg[metricstore.MetricMaxOpenConnsKey]; ok {
-		merged.MaxOpenConns = toInt(v, merged.MaxOpenConns)
-	}
-	if v, ok := cfg[metricstore.MetricMaxIdleConnsKey]; ok {
-		merged.MaxIdleConns = toInt(v, merged.MaxIdleConns)
-	}
-
-	return merged, nil
-}
-
-func toBool(v any, fallback bool) bool {
-	switch val := v.(type) {
-	case bool:
-		return val
-	case string:
-		if parsed, err := strconv.ParseBool(val); err == nil {
-			return parsed
-		}
-	}
-	return fallback
-}
-
-// toInt Converts any value decoded from JSON (usually float64 or string) to int, returning fallback on failure.
-func toInt(v any, fallback int) int {
-
-	switch val := v.(type) {
-	case float64:
-		return int(val)
-	case int:
-		return val
-	case int64:
-		return int(val)
-	case string:
-		if n, err := strconv.Atoi(val); err == nil {
-			return n
-		}
-	}
-	return fallback
 }
 
 func adminClearAllRecords(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {

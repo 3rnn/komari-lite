@@ -592,13 +592,11 @@ func (s *Store) Series(ctx context.Context, query AggregateQuery, now time.Time)
 	if err := query.Validate(); err != nil {
 		return nil, err
 	}
-	if s.cfg.Driver == DriverSQLite {
-		select {
-		case s.heavyReadGate <- struct{}{}:
-			defer func() { <-s.heavyReadGate }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+	select {
+	case s.heavyReadGate <- struct{}{}:
+		defer func() { <-s.heavyReadGate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	if !s.sqlitePingMerged || query.MetricName != sqliteVirtualPingLossMetric {
 		return s.seriesPhysical(ctx, query, now)

@@ -116,10 +116,10 @@ func groupRawBatchQueries(queries []Query) ([]rawBatchGroup, error) {
 func (s *Store) queryRelationalBatchGroup(ctx context.Context, group rawBatchGroup, queries []Query, virtualLoss []bool, result [][]Point) error {
 	metricNames := uniqueBatchStrings(group.indices, func(index int) string { return queries[index].MetricName })
 	entityIDs, hasWildcard := uniqueBatchEntities(group.indices, queries)
-	metricChunks := chunkBatchStrings(metricNames, relationalBatchChunkSize(s.cfg.Driver))
+	metricChunks := chunkBatchStrings(metricNames, relationalBatchChunkSize)
 	entityChunks := [][]string{nil}
 	if !hasWildcard {
-		entityChunks = chunkBatchStrings(entityIDs, relationalBatchChunkSize(s.cfg.Driver))
+		entityChunks = chunkBatchStrings(entityIDs, relationalBatchChunkSize)
 	}
 	for _, metricChunk := range metricChunks {
 		for _, entityChunk := range entityChunks {
@@ -442,9 +442,7 @@ func uniqueBatchEntities(indices []int, queries []Query) ([]string, bool) {
 	return entities, hasWildcard
 }
 
-func relationalBatchChunkSize(driver Driver) int {
-	return 400
-}
+const relationalBatchChunkSize = 400
 
 func chunkBatchStrings(values []string, size int) [][]string {
 	if len(values) == 0 {

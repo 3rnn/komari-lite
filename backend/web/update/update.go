@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,7 +41,6 @@ type Status struct {
 	StorageTotal     int64                              `json:"storage_total"`
 	StoragePreserved int64                              `json:"storage_preserved"`
 	StorageProgress  float64                            `json:"storage_progress"`
-	TargetDriver     string                             `json:"target_driver,omitempty"`
 	Error            string                             `json:"error,omitempty"`
 }
 
@@ -61,8 +59,6 @@ type cleanupRequest struct {
 }
 
 type startRequest struct {
-	Driver              string `json:"driver"`
-	DSN                 string `json:"dsn"`
 	ConfirmSQLiteRisk   bool   `json:"confirm_sqlite_risk"`
 	ConfirmLargeDataset bool   `json:"confirm_large_dataset"`
 }
@@ -187,9 +183,9 @@ func (c *Controller) start(ctx *gin.Context) {
 		api.RespondError(ctx, http.StatusBadRequest, err.Error())
 		return
 	}
-	cfg, err := metricConfig(request.Driver, request.DSN)
+	cfg, err := appconfig.GetManyAs[metricstore.MetricStoreConfig]()
 	if err != nil {
-		api.RespondError(ctx, http.StatusBadRequest, err.Error())
+		api.RespondError(ctx, http.StatusInternalServerError, "failed to load metric store config")
 		return
 	}
 	summary, err := migrations.InspectLegacyMonitoring(c.db)
@@ -197,8 +193,7 @@ func (c *Controller) start(ctx *gin.Context) {
 		api.RespondError(ctx, http.StatusInternalServerError, "failed to inspect legacy monitoring data")
 		return
 	}
-	driver := metricstore.ResolveDriverFromConfig(cfg.Driver, cfg.DSN)
-	if driver == metric.DriverSQLite && summary.ServerCount > 5 && summary.RetentionDays > 7 && !request.ConfirmSQLiteRisk {
+	if summary.ServerCount > 5 && summary.RetentionDays > 7 && !request.ConfirmSQLiteRisk {
 		api.RespondError(ctx, http.StatusConflict, "SQLite risk confirmation is required")
 		return
 	}
@@ -218,7 +213,6 @@ func (c *Controller) start(ctx *gin.Context) {
 		Phase:           "connecting",
 		Summary:         summary,
 		SourceRowsTotal: summary.MonitoringRows,
-		TargetDriver:    string(driver),
 	}
 	c.mu.Unlock()
 
@@ -240,18 +234,10 @@ func (c *Controller) runMigration(cfg metricstore.MetricStoreConfig, legacyReten
 		c.mu.Unlock()
 	})
 	if err != nil {
-		c.failTarget(err, cfg.DSN, "connecting")
+		c.fail(err, "connecting")
 		return
 	}
 	defer store.Close()
-
-	if err := appconfig.SetMany(map[string]any{
-		metricstore.MetricDBDriverKey: cfg.Driver,
-		metricstore.MetricDBDSNKey:    cfg.DSN,
-	}); err != nil {
-		c.failTarget(err, cfg.DSN, "saving_target")
-		return
-	}
 
 	_, err = migrations.MigrateLegacyMonitoring(ctx, c.db, store, func(progress migrations.LegacyMonitoringProgress) {
 		c.mu.Lock()
@@ -266,7 +252,7 @@ func (c *Controller) runMigration(cfg metricstore.MetricStoreConfig, legacyReten
 		c.mu.Unlock()
 	})
 	if err != nil {
-		c.failTarget(err, cfg.DSN, "migrating")
+		c.fail(err, "migrating")
 		return
 	}
 
@@ -282,7 +268,7 @@ func (c *Controller) runMigration(cfg metricstore.MetricStoreConfig, legacyReten
 		c.mu.Unlock()
 		return dbcore.ReclaimSpace(ctx)
 	}); err != nil {
-		c.failTarget(err, cfg.DSN, finalizePhase)
+		c.fail(err, finalizePhase)
 		return
 	}
 
@@ -308,39 +294,6 @@ func (c *Controller) fail(err error, phase string) {
 	c.status.Phase = phase
 	c.status.Error = err.Error()
 	c.mu.Unlock()
-}
-
-func (c *Controller) failTarget(err error, dsn, phase string) {
-	message := err.Error()
-	if dsn != "" {
-		message = strings.ReplaceAll(message, dsn, "[redacted]")
-	}
-	c.fail(fmt.Errorf("%s", message), phase)
-}
-
-func metricConfig(requestedDriver, requestedDSN string) (*metricstore.MetricStoreConfig, error) {
-	requestedDriver = strings.ToLower(strings.TrimSpace(requestedDriver))
-	requestedDSN = strings.TrimSpace(requestedDSN)
-	if requestedDriver != string(metric.DriverSQLite) && requestedDriver != string(metric.DriverMySQL) && requestedDriver != string(metric.DriverPostgreSQL) {
-		return nil, fmt.Errorf("driver must be sqlite, mysql, or postgresql")
-	}
-	if requestedDSN == "" {
-		if requestedDriver != string(metric.DriverSQLite) {
-			return nil, fmt.Errorf("dsn is required for remote databases")
-		}
-		requestedDSN = "./data/metrics.db"
-	}
-	resolved := metricstore.ResolveDriverFromConfig(requestedDriver, requestedDSN)
-	if string(resolved) != requestedDriver {
-		return nil, fmt.Errorf("dsn does not match the selected database type")
-	}
-	cfg, err := appconfig.GetManyAs[metricstore.MetricStoreConfig]()
-	if err != nil {
-		return nil, fmt.Errorf("load metric store defaults: %w", err)
-	}
-	cfg.Driver = requestedDriver
-	cfg.DSN = requestedDSN
-	return cfg, nil
 }
 
 func decodeJSON(ctx *gin.Context, target any) error {

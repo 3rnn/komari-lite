@@ -19,9 +19,9 @@ func TestLocalDatabaseTotalRequiresTwoKnownLocalSizes(t *testing.T) {
 		t.Fatalf("local total = %v, want 25", total)
 	}
 
-	monitoring.Location = databaseLocationExternal
+	monitoring.Location = ""
 	if total := localDatabaseTotal(main, monitoring); total != nil {
-		t.Fatalf("external monitoring database should not produce a local total: %d", *total)
+		t.Fatalf("uninitialized monitoring database should not produce a local total: %d", *total)
 	}
 
 	monitoring.Location = databaseLocationLocal
@@ -31,7 +31,7 @@ func TestLocalDatabaseTotalRequiresTwoKnownLocalSizes(t *testing.T) {
 	}
 }
 
-func TestDatabaseRuntimeStatusHidesCheckpointDetailsForExternalStores(t *testing.T) {
+func TestDatabaseRuntimeStatusIncludesCheckpointDetails(t *testing.T) {
 	now := time.Date(2026, 7, 26, 12, 0, 0, 0, time.FixedZone("test", 8*60*60))
 	runtime := metricstore.RuntimeStatus{
 		CurrentMetric:                 "cpu",
@@ -50,11 +50,6 @@ func TestDatabaseRuntimeStatusHidesCheckpointDetailsForExternalStores(t *testing
 	}
 	if sqliteStatus.CycleStartedAt == nil || sqliteStatus.CycleStartedAt.Location() != time.UTC {
 		t.Fatalf("runtime timestamps must be normalized to UTC: %#v", sqliteStatus.CycleStartedAt)
-	}
-
-	externalStatus := newDatabaseRuntimeStatus(metric.DriverPostgreSQL, runtime)
-	if externalStatus.CheckpointApplicable || externalStatus.LastCheckpointSuccessAt != nil || externalStatus.NextCheckpointAt != nil {
-		t.Fatalf("external runtime status exposed local checkpoint details: %#v", externalStatus)
 	}
 }
 
@@ -82,8 +77,6 @@ func TestDatabaseLocationForDriver(t *testing.T) {
 		want   string
 	}{
 		{driver: metric.DriverSQLite, want: databaseLocationLocal},
-		{driver: metric.DriverMySQL, want: databaseLocationExternal},
-		{driver: metric.DriverPostgreSQL, want: databaseLocationExternal},
 		{driver: "", want: ""},
 	}
 	for _, test := range tests {

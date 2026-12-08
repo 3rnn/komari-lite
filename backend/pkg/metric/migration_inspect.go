@@ -26,9 +26,6 @@ type SQLiteMigrationSummary struct {
 // InspectSQLiteMigration reports whether opening cfg with AutoMigrate would
 // perform a potentially long SQLite storage migration.
 func InspectSQLiteMigration(ctx context.Context, cfg Config) (SQLiteMigrationSummary, error) {
-	if cfg.Driver != DriverSQLite {
-		return SQLiteMigrationSummary{}, nil
-	}
 	if cfg.TablePrefix == "" {
 		cfg.TablePrefix = "metric_"
 	}
@@ -49,7 +46,7 @@ func InspectSQLiteMigration(ctx context.Context, cfg Config) (SQLiteMigrationSum
 			}
 		}
 		var err error
-		db, err = sql.Open(cfg.driverName(), cfg.DSN)
+		db, err = sql.Open("sqlite3", cfg.DSN)
 		if err != nil {
 			return SQLiteMigrationSummary{}, err
 		}

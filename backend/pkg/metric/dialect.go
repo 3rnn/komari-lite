@@ -1,28 +1,13 @@
 package metric
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 )
 
-// dialect abstracts SQL differences between supported databases.
-//
-// dialect abstracts the SQL differences of different database backends.
+// dialect renders the SQL used by the metric store.
 type dialect interface {
 	placeholder(n int) string
-	// jsonPlaceholder returns the bind placeholder for a JSON column value.
-	// PostgreSQL needs an explicit ::jsonb cast because the driver sends Go
-	// strings with a text OID, which the server refuses to assign to a jsonb
-	// column. SQLite and MySQL store JSON as text/native and need no cast.
-	//
-	// jsonPlaceholder Returns the bound placeholder for the JSON column value. PostgreSQL requires explicit
-	// ::jsonb conversion, because the driver will send the Go string as text OID and the server refuses to assign it to
-	// jsonb column. SQLite and MySQL store JSON as text or native type, no conversion is required.
-	jsonPlaceholder(n int) string
-	jsonType() string
-	autoIncrementPrimaryKey() string
-	nowExpr() string
 	insertDefinitionSQL(t tables) string
 	upsertPointSQL(t tables, rowCount int) string
 	// jsonExtractEquals renders a boolean predicate comparing the text value at
@@ -34,10 +19,6 @@ type dialect interface {
 	// Binding placeholder. key will be inserted into SQL (caller must restrict to safe character set); the value being compared
 	// Always passed in via bind parameters.
 	jsonExtractEquals(column, key, placeholder string) string
-	// blobType is the column type for the rollup t-digest sketch.
-	//
-	// blobType is the column type of the rollup t-digest sketch.
-	blobType() string
 	// upsertRollupSQL builds a single-row upsert for one rollup bucket cell.
 	//
 	// upsertRollupSQL Constructs a single-row upsert for a single rollup bucket unit.
@@ -45,17 +26,6 @@ type dialect interface {
 	// upsertCompactionWatermarkSQL builds a single-row upsert for the metric's
 	// persisted compaction watermark.
 	upsertCompactionWatermarkSQL(t tables) string
-	// compactTxOptions returns the transaction options used for the compaction
-	// transaction. PostgreSQL/MySQL escalate to SERIALIZABLE so the raw scan and
-	// the raw deletion share one snapshot and a point inserted between them
-	// cannot be deleted without first being rolled up. SQLite returns nil
-	// (its default) because a single connection already serializes writes.
-	//
-	// compactTxOptions Returns the transaction options used by the compaction transaction. PostgreSQL/MySQL will
-	// Promote to SERIALIZABLE so that raw scans and raw deletes share the same snapshot, allowing writes between the two
-	// The points will not be deleted before entering rollup. SQLite returns nil (default) because of single join
-	// The write has been serialized.
-	compactTxOptions() *sql.TxOptions
 }
 
 // tables stores the physical table names used by a Store.
@@ -79,7 +49,7 @@ type tables struct {
 	// watermarks holds the raw bounds to which each metric was last successfully compressed.
 	watermarks string
 	// SQLite V3 stores repeated series identity once and keeps point/rollup
-	// values in narrow tables. Other backends leave these names unused.
+	// values in narrow tables. Legacy stores leave these names unused.
 	series       string
 	labels       string
 	resolutions  string
@@ -91,20 +61,6 @@ type tables struct {
 	rollupAxes   string
 }
 
-// newDialect returns the SQL dialect implementation for a backend.
-//
-// newDialect creates a corresponding SQL dialect implementation based on the database backend.
-func newDialect(driver Driver) dialect {
-	switch driver {
-	case DriverPostgreSQL:
-		return postgresDialect{}
-	case DriverMySQL:
-		return mysqlDialect{}
-	default:
-		return sqliteDialect{}
-	}
-}
-
 // sqliteDialect implements SQL rendering for SQLite.
 //
 // sqliteDialect implements the SQLite dialect.
@@ -114,26 +70,6 @@ type sqliteDialect struct{}
 //
 // placeholder returns SQLite's bind parameter placeholder.
 func (sqliteDialect) placeholder(int) string { return "?" }
-
-// jsonPlaceholder returns a bind placeholder for JSON values.
-//
-// jsonPlaceholder Returns a bind parameter placeholder for a SQLite JSON value.
-func (sqliteDialect) jsonPlaceholder(int) string { return "?" }
-
-// jsonType returns the SQL column type used for JSON values.
-//
-// jsonType Returns the JSON storage type used by SQLite.
-func (sqliteDialect) jsonType() string { return "TEXT" }
-
-// autoIncrementPrimaryKey returns the SQL definition for an auto-incrementing primary key.
-//
-// autoIncrementPrimaryKey Returns the SQLite auto-increment primary key definition.
-func (sqliteDialect) autoIncrementPrimaryKey() string { return "INTEGER PRIMARY KEY AUTOINCREMENT" }
-
-// nowExpr returns the SQL expression for the current time.
-//
-// nowExpr returns a SQLite current time expression.
-func (sqliteDialect) nowExpr() string { return "CURRENT_TIMESTAMP" }
 
 // insertDefinitionSQL builds SQL for inserting or updating a metric definition.
 //
@@ -172,140 +108,6 @@ func (sqliteDialect) upsertCompactionWatermarkSQL(t tables) string {
 			updated_at = excluded.updated_at`, t.watermarks)
 }
 
-// mysqlDialect implements SQL rendering for MySQL.
-//
-// mysqlDialect implements the MySQL dialect.
-type mysqlDialect struct{}
-
-// placeholder returns a bind placeholder for this SQL dialect.
-//
-// placeholder returns the MySQL bind parameter placeholder.
-func (mysqlDialect) placeholder(int) string { return "?" }
-
-// jsonPlaceholder returns a bind placeholder for JSON values.
-//
-// jsonPlaceholder Returns the bind parameter placeholder for a MySQL JSON value.
-func (mysqlDialect) jsonPlaceholder(int) string { return "?" }
-
-// jsonType returns the SQL column type used for JSON values.
-//
-// jsonType returns the JSON storage type used by MySQL.
-func (mysqlDialect) jsonType() string { return "JSON" }
-
-// autoIncrementPrimaryKey returns the SQL definition for an auto-incrementing primary key.
-//
-// autoIncrementPrimaryKey returns the MySQL auto-increment primary key definition.
-func (mysqlDialect) autoIncrementPrimaryKey() string { return "BIGINT AUTO_INCREMENT PRIMARY KEY" }
-
-// nowExpr returns the SQL expression for the current time.
-//
-// nowExpr returns the MySQL current time expression.
-func (mysqlDialect) nowExpr() string { return "CURRENT_TIMESTAMP" }
-
-// insertDefinitionSQL builds SQL for inserting or updating a metric definition.
-//
-// insertDefinitionSQL constructs the MySQL metric definition upsert SQL.
-func (mysqlDialect) insertDefinitionSQL(t tables) string {
-	return fmt.Sprintf(`INSERT INTO %s
-		(name, type, unit, description, retention_days, metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			type = VALUES(type),
-			unit = VALUES(unit),
-			description = VALUES(description),
-			retention_days = VALUES(retention_days),
-			metadata = VALUES(metadata),
-			updated_at = VALUES(updated_at)`, t.definitions)
-}
-
-// upsertPointSQL builds SQL for inserting or updating metric points.
-//
-// upsertPointSQL constructs MySQL sample point batch upsert SQL.
-func (mysqlDialect) upsertPointSQL(t tables, rowCount int) string {
-	return buildInsertPointsSQL(t.points, mysqlDialect{}, rowCount, `ON DUPLICATE KEY UPDATE
-		value = VALUES(value),
-		tags = VALUES(tags),
-		labels = VALUES(labels),
-		created_at = VALUES(created_at)`)
-}
-
-// upsertCompactionWatermarkSQL builds the MySQL watermark upsert.
-func (mysqlDialect) upsertCompactionWatermarkSQL(t tables) string {
-	return fmt.Sprintf(`INSERT INTO %s
-		(metric_name, watermark_nano, updated_at)
-		VALUES (?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			watermark_nano = VALUES(watermark_nano),
-			updated_at = VALUES(updated_at)`, t.watermarks)
-}
-
-// postgresDialect implements SQL rendering for PostgreSQL.
-//
-// postgresDialect implements the PostgreSQL dialect.
-type postgresDialect struct{}
-
-// placeholder returns a bind placeholder for this SQL dialect.
-//
-// placeholder returns the numbered bind parameter placeholder for PostgreSQL.
-func (postgresDialect) placeholder(n int) string { return fmt.Sprintf("$%d", n) }
-
-// jsonPlaceholder returns a bind placeholder for JSON values.
-//
-// jsonPlaceholder Returns the bind parameter placeholder for a PostgreSQL JSONB value.
-func (postgresDialect) jsonPlaceholder(n int) string { return fmt.Sprintf("$%d::jsonb", n) }
-
-// jsonType returns the SQL column type used for JSON values.
-//
-// jsonType returns the JSONB storage type used by PostgreSQL.
-func (postgresDialect) jsonType() string { return "JSONB" }
-
-// autoIncrementPrimaryKey returns the SQL definition for an auto-incrementing primary key.
-//
-// autoIncrementPrimaryKey returns the PostgreSQL auto-increment primary key definition.
-func (postgresDialect) autoIncrementPrimaryKey() string { return "BIGSERIAL PRIMARY KEY" }
-
-// nowExpr returns the SQL expression for the current time.
-//
-// nowExpr returns the PostgreSQL current time expression.
-func (postgresDialect) nowExpr() string { return "CURRENT_TIMESTAMP" }
-
-// insertDefinitionSQL builds SQL for inserting or updating a metric definition.
-//
-// insertDefinitionSQL Constructs a PostgreSQL metric definition upsert SQL.
-func (postgresDialect) insertDefinitionSQL(t tables) string {
-	return fmt.Sprintf(`INSERT INTO %s
-		(name, type, unit, description, retention_days, metadata, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
-		ON CONFLICT(name) DO UPDATE SET
-			type = EXCLUDED.type,
-			unit = EXCLUDED.unit,
-			description = EXCLUDED.description,
-			retention_days = EXCLUDED.retention_days,
-			metadata = EXCLUDED.metadata,
-			updated_at = EXCLUDED.updated_at`, t.definitions)
-}
-
-// upsertPointSQL builds SQL for inserting or updating metric points.
-//
-// upsertPointSQL constructs PostgreSQL sample point batch upsert SQL.
-func (postgresDialect) upsertPointSQL(t tables, rowCount int) string {
-	return buildInsertPointsSQL(t.points, postgresDialect{}, rowCount, `ON CONFLICT(metric_name, entity_id, tags_hash, ts_nano) DO UPDATE SET
-		value = EXCLUDED.value,
-		tags = EXCLUDED.tags,
-		labels = EXCLUDED.labels,
-		created_at = EXCLUDED.created_at`)
-}
-
-// upsertCompactionWatermarkSQL builds the PostgreSQL watermark upsert.
-func (postgresDialect) upsertCompactionWatermarkSQL(t tables) string {
-	return fmt.Sprintf(`INSERT INTO %s
-		(metric_name, watermark_nano, updated_at)
-		VALUES ($1, $2, $3)
-		ON CONFLICT(metric_name) DO UPDATE SET
-			watermark_nano = EXCLUDED.watermark_nano,
-			updated_at = EXCLUDED.updated_at`, t.watermarks)
-}
-
 // buildInsertPointsSQL builds a multi-row insert statement for metric points.
 //
 // buildInsertPointsSQL constructs multi-row sample point INSERT/UPSERT SQL.
@@ -319,15 +121,7 @@ func buildInsertPointsSQL(table string, d dialect, rowCount int, suffix string) 
 	for i := 0; i < rowCount; i++ {
 		parts := make([]string, 8)
 		for j := range parts {
-			// Columns are (metric_name, entity_id, tags_hash, ts_nano, value, tags,
-			// labels, created_at); positions 5 and 6 (0-indexed) are JSON values.
-			// tags_hash makes the tag set part of a point's identity, so points
-			// that share entity+timestamp but differ in tags no longer collide.
-			if j == 5 || j == 6 {
-				parts[j] = d.jsonPlaceholder(arg)
-			} else {
-				parts[j] = d.placeholder(arg)
-			}
+			parts[j] = d.placeholder(arg)
 			arg++
 		}
 		rows[i] = "(" + strings.Join(parts, ", ") + ")"
@@ -361,7 +155,7 @@ func insertDefinitionOnlySQL(d dialect, t tables) string {
 		d.placeholder(3),
 		d.placeholder(4),
 		d.placeholder(5),
-		d.jsonPlaceholder(6),
+		d.placeholder(6),
 		d.placeholder(7),
 		d.placeholder(8),
 	}
@@ -412,52 +206,11 @@ func (sqliteDialect) jsonExtractEquals(column, key, placeholder string) string {
 	return fmt.Sprintf("json_extract(%s, '%s') = %s", column, sqlJSONPathQuoted(key), placeholder)
 }
 
-// jsonExtractEquals renders a JSON equality predicate.
-//
-// jsonExtractEquals constructs a MySQL JSON field equality filter expression.
-func (mysqlDialect) jsonExtractEquals(column, key, placeholder string) string {
-	return fmt.Sprintf("JSON_UNQUOTE(JSON_EXTRACT(%s, '%s')) = %s", column, sqlJSONPathQuoted(key), placeholder)
-}
-
-// jsonExtractEquals renders a JSON equality predicate.
-//
-// jsonExtractEquals constructs a PostgreSQL JSONB field equality filter expression.
-func (postgresDialect) jsonExtractEquals(column, key, placeholder string) string {
-	// PostgreSQL's ->> takes the key as a plain text literal (not a JSON path),
-	// so a dot or hyphen in the key is harmless; only single quotes need SQL
-	// escaping.
-	return fmt.Sprintf("%s->>'%s' = %s", column, sqlSingleQuote(key), placeholder)
-}
-
 // sqlAggValueExpr returns the SQL value expression that computes agg over the
-// "value" column for the given driver, and whether that aggregation can be
-// pushed down to this backend. Aggregations that need the ordered raw series
-// (first/last/rate) are never pushed down here. Percentiles and population
-// standard deviation are pushed down only where the backend has a portable,
-// semantics-matching function:
-//
-//   - STDDEV_POP: MySQL and PostgreSQL (matches the in-memory population stddev,
-//     which divides by N). SQLite has no built-in, so it falls back to memory.
-//   - percentile_cont(p) WITHIN GROUP (ORDER BY value): PostgreSQL only. This
-//     matches the in-memory linear-interpolation percentile for ANY p (p50,
-//     p95, p99, p99.9, ...). MySQL lacks a portable continuous-percentile
-//     function and SQLite has none, so both fall back to memory.
-//
-// The simple reductions (avg/min/max/sum/count) are portable everywhere.
-//
-// sqlAggValueExpr returns the SQL value expression that calculates agg on the "value" column on the given driver.
-// And whether the aggregation can be pushed down to that backend. Aggregation that requires ordered raw sequence (first/last/rate)
-// Never push down here. Percentile and population standard deviation will only work if the backend provides portable and semantically matching functions
-// Push down:
-//
-//   - STDDEV_POP: MySQL and PostgreSQL support (matches the population standard deviation in memory,
-//     That is divided by N). SQLite has no built-in functions, so falls back to in-memory calculations.
-//   - percentile_cont(p) WITHIN GROUP (ORDER BY value): only supported by PostgreSQL.
-//     It matches the linearly interpolated percentile of any p in memory (p50, p95, p99, p99.9, etc.).
-//     MySQL doesn't have a portable continuous percentile function, and neither does SQLite, so both fall back to in-memory calculations.
-//
-// Simple reductions (avg/min/max/sum/count) are portable across all backends.
-func sqlAggValueExpr(driver Driver, agg Aggregation) (string, bool) {
+// "value" column and whether SQLite can push it down. Aggregations that need
+// the ordered raw series, percentiles, and population standard deviation are
+// computed in memory.
+func sqlAggValueExpr(agg Aggregation) (string, bool) {
 	switch agg {
 	case AggAvg:
 		return "AVG(value)", true
@@ -469,24 +222,7 @@ func sqlAggValueExpr(driver Driver, agg Aggregation) (string, bool) {
 		return "SUM(value)", true
 	case AggCount:
 		return "COUNT(*)", true
-	case AggStdDev:
-		switch driver {
-		case DriverMySQL, DriverPostgreSQL:
-			return "STDDEV_POP(value)", true
-		default:
-			return "", false
-		}
 	default:
-		// Any percentile (fixed p50/p95/p99 and arbitrary pXX / pXX.X all land
-		// here). PostgreSQL has a portable continuous percentile that matches the
-		// in-memory linear-interpolation percentile; other backends fall back to
-		// the in-memory path.
-		if frac, ok := percentileFractionString(agg); ok {
-			if driver == DriverPostgreSQL {
-				return fmt.Sprintf("percentile_cont(%s) WITHIN GROUP (ORDER BY value)", frac), true
-			}
-			return "", false
-		}
 		return "", false
 	}
 }

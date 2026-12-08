@@ -230,16 +230,6 @@ func deferFullCheckpointRetry(at time.Time) {
 	}
 }
 
-func clearCheckpointForExternal(driver metric.Driver) {
-	runtimeStatusMu.Lock()
-	defer runtimeStatusMu.Unlock()
-	runtimeStatus.Driver = driver
-	runtimeStatus.CheckpointPending = false
-	runtimeStatus.ConsecutiveCheckpointFailures = 0
-	runtimeStatus.checkpointQuickRetryAt = time.Time{}
-	runtimeStatus.checkpointFullRetryAt = time.Time{}
-}
-
 func recordCheckpointResult(driver metric.Driver, err error, at time.Time) {
 	runtimeStatusMu.Lock()
 	defer runtimeStatusMu.Unlock()

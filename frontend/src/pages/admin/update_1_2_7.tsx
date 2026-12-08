@@ -8,7 +8,6 @@ import {
   Flex,
   Heading,
   Progress,
-  SegmentedControl,
   Text,
   TextField,
 } from "@radix-ui/themes";
@@ -17,9 +16,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  HardDrive,
   LoaderCircle,
-  Server,
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -30,8 +27,6 @@ import { SettingCard, SettingCardLabel } from "@/components/admin/SettingCard";
 
 const API_BASE = "/api/admin/update/1.2.7";
 const I18N_PREFIX = "settings.update_1_2_7";
-
-type Driver = "sqlite" | "mysql" | "postgresql";
 
 type Summary = {
   load_rows: number;
@@ -58,7 +53,6 @@ type UpgradeStatus = {
   storage_total?: number;
   storage_preserved?: number;
   storage_progress?: number;
-  target_driver?: Driver;
   error?: string;
 };
 
@@ -77,13 +71,6 @@ type APIResponse<T> = {
   status: "success" | "error";
   message: string;
   data?: T;
-};
-
-const examples: Record<Driver, string> = {
-  sqlite: "./data/metrics.db",
-  mysql: "user:password@tcp(127.0.0.1:3306)/komari?parseTime=true",
-  postgresql:
-    "host=127.0.0.1 port=5432 user=komari password=secret dbname=komari sslmode=disable",
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -120,8 +107,6 @@ const Upgrade127 = () => {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [status, setStatus] = useState<UpgradeStatus | null>(null);
   const [pageError, setPageError] = useState("");
-  const [driver, setDriver] = useState<Driver>("sqlite");
-  const [dsn, setDSN] = useState(examples.sqlite);
   const [cutoff, setCutoff] = useState("");
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
@@ -196,7 +181,6 @@ const Upgrade127 = () => {
 
   const summary = status?.summary;
   const sqliteRisk =
-    driver === "sqlite" &&
     !!summary &&
     summary.server_count > 5 &&
     summary.retention_days > 7;
@@ -215,7 +199,6 @@ const Upgrade127 = () => {
     }
     switch (status.phase) {
       case "connecting":
-      case "saving_target":
         return t(`${I18N_PREFIX}.phase_connecting`);
       case "migrating":
         return t(`${I18N_PREFIX}.phase_migrating`, {
@@ -245,13 +228,6 @@ const Upgrade127 = () => {
   const displayedProgress = storagePhase
     ? status?.storage_progress ?? 0
     : status?.progress ?? 0;
-
-  const handleDriver = (value: string) => {
-    const next = value as Driver;
-    setDriver(next);
-    setDSN(examples[next]);
-    setConfirmSQLite(false);
-  };
 
   const cleanup = async () => {
     if (!cutoff) {
@@ -286,8 +262,6 @@ const Upgrade127 = () => {
       await request<Record<string, never>>("/start", {
         method: "POST",
         body: JSON.stringify({
-          driver,
-          dsn,
           confirm_sqlite_risk: confirmSQLite,
           confirm_large_dataset: confirmLarge,
         }),
@@ -394,87 +368,6 @@ const Upgrade127 = () => {
                     servers: summary?.server_count ?? 0,
                   })}
                 </Text>
-              </Flex>
-
-              <Flex direction="column" gap="3">
-                <SettingCardLabel>
-                  {t(`${I18N_PREFIX}.target`)}
-                </SettingCardLabel>
-                <SettingCard
-                  title={t(`${I18N_PREFIX}.target`)}
-                  description={t(`${I18N_PREFIX}.target_description`)}
-                >
-                  <Flex direction="column" gap="3" className="mt-3 w-full">
-                    <SegmentedControl.Root
-                      value={driver}
-                      onValueChange={handleDriver}
-                      className="w-full"
-                    >
-                      <SegmentedControl.Item value="sqlite">
-                        <div className="flex flex-row items-center justify-center gap-1.5">
-                          <HardDrive size={15} />
-                          <span className="hidden sm:inline">
-                            {t(`${I18N_PREFIX}.sqlite_local`)}
-                          </span>
-                        </div>
-                        <span className="sm:hidden">SQLite</span>
-                      </SegmentedControl.Item>
-                      <SegmentedControl.Item value="mysql">
-                        <div className="flex flex-row items-center justify-center gap-1.5">
-                          <Server size={15} />
-                          <span className="hidden sm:inline">
-                            {t(`${I18N_PREFIX}.mysql_remote`)}
-                          </span>
-                          <span className="sm:hidden">MySQL</span>
-                        </div>
-                      </SegmentedControl.Item>
-                      <SegmentedControl.Item value="postgresql">
-                        <div className="flex flex-row items-center justify-center gap-1.5">
-                          <Server size={15} />
-                          <span className="hidden sm:inline">
-                            {t(`${I18N_PREFIX}.postgresql_remote`)}
-                          </span>
-                          <span className="sm:hidden">PG</span>
-                        </div>
-                      </SegmentedControl.Item>
-                    </SegmentedControl.Root>
-
-                    <label>
-                      <Text as="div" size="2" weight="bold" mb="2">
-                        {t(`${I18N_PREFIX}.dsn`)}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        value={dsn}
-                        onChange={(event) => setDSN(event.target.value)}
-                        disabled={operating}
-                        spellCheck={false}
-                      />
-                      <Text
-                        as="div"
-                        size="1"
-                        color="gray"
-                        mt="2"
-                        className="break-all"
-                      >
-                        {t(`${I18N_PREFIX}.example`, {
-                          example: examples[driver],
-                        })}
-                      </Text>
-                    </label>
-
-                    {driver === "sqlite" && (
-                      <Callout.Root color="amber" variant="surface">
-                        <Callout.Icon>
-                          <AlertTriangle size={18} />
-                        </Callout.Icon>
-                        <Callout.Text>
-                          {t(`${I18N_PREFIX}.sqlite_warning`)}
-                        </Callout.Text>
-                      </Callout.Root>
-                    )}
-                  </Flex>
-                </SettingCard>
               </Flex>
 
               <Flex direction="column" gap="3">

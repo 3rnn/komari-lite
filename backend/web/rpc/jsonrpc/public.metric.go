@@ -359,7 +359,7 @@ func publicQueryMetrics(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc
 var publicRawMetricReadGate = make(chan struct{}, 2)
 
 // QueryBatch pages only after scanning every raw point. Use the single-query
-// path so relational stores apply LIMIT in SQL; reject, rather than truncate,
+// path so each query applies its own LIMIT; reject, rather than truncate,
 // dense raw series. SQLite V4 also bounds point decoding before loading blocks.
 func queryPublicRawMetricSeries(ctx context.Context, store *metric.Store, queries []metric.Query) ([][]metric.Point, error) {
 	if len(queries) == 0 {

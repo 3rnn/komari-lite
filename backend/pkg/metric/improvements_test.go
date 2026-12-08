@@ -299,27 +299,21 @@ func TestAggregateStdDevSQLiteUsesMemoryPath(t *testing.T) {
 // TestSQLAggValueExprPushdownMatrix verifies the aggregate pushdown matrix supported by each backend.
 func TestSQLAggValueExprPushdownMatrix(t *testing.T) {
 	cases := []struct {
-		driver Driver
-		agg    Aggregation
-		ok     bool
+		agg Aggregation
+		ok  bool
 	}{
-		{DriverSQLite, AggAvg, true},
-		{DriverSQLite, AggStdDev, false}, // no STDDEV_POP in sqlite -> memory
-		{DriverSQLite, AggP95, false},    // no percentile in sqlite -> memory
-		{DriverMySQL, AggStdDev, true},   // STDDEV_POP
-		{DriverMySQL, AggP95, false},     // no portable continuous percentile
-		{DriverPostgreSQL, AggStdDev, true},
-		{DriverPostgreSQL, AggP50, true}, // percentile_cont
-		{DriverPostgreSQL, AggP99, true},
-		{DriverPostgreSQL, AggFirst, false}, // needs ordered raw series
+		{AggAvg, true},
+		{AggStdDev, false},
+		{AggP95, false},
+		{AggFirst, false},
 	}
 	for _, c := range cases {
-		expr, ok := sqlAggValueExpr(c.driver, c.agg)
+		expr, ok := sqlAggValueExpr(c.agg)
 		if ok != c.ok {
-			t.Fatalf("%s/%s: pushdown=%v want %v (expr=%q)", c.driver, c.agg, ok, c.ok, expr)
+			t.Fatalf("%s: pushdown=%v want %v (expr=%q)", c.agg, ok, c.ok, expr)
 		}
 		if ok && expr == "" {
-			t.Fatalf("%s/%s: pushdown ok but empty expr", c.driver, c.agg)
+			t.Fatalf("%s: pushdown ok but empty expr", c.agg)
 		}
 	}
 }

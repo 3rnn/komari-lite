@@ -20,9 +20,6 @@ func (s *Store) BackupSQLite(ctx context.Context, destination string) error {
 	if s.closed || s.db == nil {
 		return ErrClosed
 	}
-	if s.cfg.Driver != DriverSQLite {
-		return fmt.Errorf("%w: consistent file backup is only available for SQLite", ErrInvalidArgument)
-	}
 
 	absolute, err := filepath.Abs(destination)
 	if err != nil {

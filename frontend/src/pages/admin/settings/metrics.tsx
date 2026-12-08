@@ -7,11 +7,7 @@ import {
 } from "@/components/admin/AdminPagination";
 import { DatabaseMaintenanceCard } from "@/components/admin/DatabaseMaintenanceCard";
 import { Selector } from "@/components/Selector";
-import {
-  SettingCard,
-  SettingCardLabel,
-  SettingCardShortTextInput,
-} from "@/components/admin/SettingCard";
+import { SettingCard, SettingCardLabel } from "@/components/admin/SettingCard";
 import {
   Table,
   TableBody,
@@ -21,7 +17,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSettings } from "@/lib/api";
-import type { SettingsResponse } from "@/lib/api";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import {
@@ -30,44 +25,20 @@ import {
   Callout,
   Dialog,
   Flex,
-  Progress,
   Tabs,
   Text,
   TextField,
 } from "@radix-ui/themes";
 import {
   AlertTriangle,
-  Database,
   HardDrive,
-  Info,
   ListChecks,
   RefreshCw,
   Save,
-  X,
 } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-
-// Store-to-store migration: legacy not_started/in_progress/paused states are deprecated.
-// Move data from the source metrics store into the currently running target metrics store.
-type MigrationStatus = "idle" | "running" | "completed" | "failed" | "canceled";
-
-interface MigrationStatusResponse {
-  status: MigrationStatus;
-  is_running: boolean;
-  source_driver: string;
-  source_dsn: string;
-  target_driver: string;
-  target_dsn: string;
-  total_metrics: number;
-  metrics_done: number;
-  current_metric: string;
-  migrated_points: number;
-  start_time?: string;
-  end_time?: string;
-  error?: string;
-}
 
 interface MetricDefinition {
   name: string;
@@ -87,50 +58,10 @@ const SAFE_RAW_RETENTION_DAYS = 1;
 type MetricTextField = "name" | "description";
 type TranslationFunction = ReturnType<typeof useTranslation>["t"];
 
-const DSN_PLACEHOLDER =
-  "./data/metrics.db or user:password@tcp(host:3306)/metrics?charset=utf8mb4&parseTime=True";
-
 function toNumber(value: unknown, fallback: number): number {
   const n =
     typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
   return Number.isFinite(n) ? n : fallback;
-}
-
-type MetricDatabaseDriver = "sqlite" | "mysql" | "postgresql";
-
-function resolveMetricDatabaseDriver(
-  settings: SettingsResponse,
-): MetricDatabaseDriver {
-  const dsn = String(settings.metric_db_dsn ?? "").trim().toLowerCase();
-  if (
-    dsn.startsWith("postgres://") ||
-    dsn.startsWith("postgresql://") ||
-    dsn.includes("dbname=") ||
-    (dsn.includes("host=") && dsn.includes("user="))
-  ) {
-    return "postgresql";
-  }
-  if (
-    dsn.startsWith("mysql://") ||
-    dsn.includes("@tcp(") ||
-    dsn.includes("@unix(") ||
-    dsn.includes("@/")
-  ) {
-    return "mysql";
-  }
-  if (
-    !dsn ||
-    dsn === ":memory:" ||
-    dsn.startsWith("file:") ||
-    /\.(db|sqlite|sqlite3)(\?|$)/.test(dsn)
-  ) {
-    return "sqlite";
-  }
-
-  const configured = String(settings.metric_db_driver ?? "").toLowerCase();
-  return configured === "mysql" || configured === "postgresql"
-    ? configured
-    : "sqlite";
 }
 
 function isI18nTextDict(value: unknown): value is Record<string, string> {
@@ -204,28 +135,10 @@ function metricDescription(
 
 export default function MetricsSettings() {
   const { t } = useTranslation();
-  const { settings, loading, error, updateMultipleSettings } = useSettings();
-  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const { settings, loading, error } = useSettings();
   const [activeTab, setActiveTab] = React.useState<
     "overview" | "monitoring" | "migration"
   >("overview");
-
-  const saveMetricSettings = React.useCallback(
-    async (changes: Partial<SettingsResponse>) => {
-      try {
-        await updateMultipleSettings(changes);
-        toast.success(t("settings.settings_saved"));
-        setSaveError(null);
-      } catch (e) {
-        toast.error(t("settings.settings_save_failed") + ": " + e);
-        setSaveError(e instanceof Error ? e.message : String(e));
-        throw e;
-      }
-    },
-    [t, updateMultipleSettings],
-  );
-
-  const metricDatabaseDriver = resolveMetricDatabaseDriver(settings);
 
   if (loading) {
     return <SettingsPageSkeleton />;
@@ -240,7 +153,7 @@ export default function MetricsSettings() {
       <AdminPageTitle
         description={t(
           "settings.storage.page_description",
-          "Review database usage and manage monitoring data, migrations, and maintenance.",
+          "Review database usage and manage monitoring data and maintenance.",
         )}
       >
         {t("settings.storage.title")}
@@ -290,26 +203,6 @@ export default function MetricsSettings() {
 
         <Tabs.Content value="monitoring" className="pt-3">
           <Flex direction="column" gap="3">
-            {saveError && (
-              <Callout.Root color="red" variant="surface">
-                <Callout.Icon>
-                  <AlertTriangle size={16} />
-                </Callout.Icon>
-                <Callout.Text>{saveError}</Callout.Text>
-              </Callout.Root>
-            )}
-
-            <SettingCardShortTextInput
-              title={t("settings.metrics.dsn_title")}
-              description={t("settings.metrics.dsn_description")}
-              descriptionPlacement="footer"
-              defaultValue={String(settings.metric_db_dsn || "")}
-              placeholder={DSN_PLACEHOLDER}
-              OnSave={async (value) => {
-                await saveMetricSettings({ metric_db_dsn: value.trim() });
-              }}
-            />
-
             <SettingCardLabel>
               {t("settings.metrics.advanced_title")}
             </SettingCardLabel>
@@ -320,79 +213,12 @@ export default function MetricsSettings() {
                 SAFE_RAW_RETENTION_DAYS,
               )}
             />
-
-            <SettingCardShortTextInput
-              title={t("settings.metrics.table_prefix_title")}
-              description={t("settings.metrics.table_prefix_description")}
-              descriptionPlacement="footer"
-              defaultValue={String(settings.metric_table_prefix || "metric_")}
-              placeholder="metric_"
-              OnSave={async (value) => {
-                await saveMetricSettings({
-                  metric_table_prefix: value.trim() || "metric_",
-                });
-              }}
-            />
-
-            {metricDatabaseDriver === "sqlite" ? (
-              <Callout.Root color="blue" variant="surface">
-                <Callout.Icon>
-                  <Info size={16} />
-                </Callout.Icon>
-                <Callout.Text>
-                  {t("settings.metrics.sqlite_connection_strategy")}
-                </Callout.Text>
-              </Callout.Root>
-            ) : (
-              <>
-                <SettingCardShortTextInput
-                  title={t("settings.metrics.max_open_conns_title")}
-                  description={t("settings.metrics.max_open_conns_description")}
-                  descriptionPlacement="footer"
-                  type="number"
-                  defaultValue={String(
-                    toNumber(settings.metric_max_open_conns, 25),
-                  )}
-                  placeholder="25"
-                  OnSave={async (value) => {
-                    const n = parseInt(value, 10);
-                    if (isNaN(n) || n <= 0) {
-                      toast.error(t("settings.metrics.conns_invalid"));
-                      return;
-                    }
-                    await saveMetricSettings({ metric_max_open_conns: n });
-                  }}
-                />
-
-                <SettingCardShortTextInput
-                  title={t("settings.metrics.max_idle_conns_title")}
-                  description={t("settings.metrics.max_idle_conns_description")}
-                  descriptionPlacement="footer"
-                  type="number"
-                  defaultValue={String(
-                    toNumber(settings.metric_max_idle_conns, 5),
-                  )}
-                  placeholder="5"
-                  OnSave={async (value) => {
-                    const n = parseInt(value, 10);
-                    if (isNaN(n) || n < 0) {
-                      toast.error(t("settings.metrics.conns_invalid"));
-                      return;
-                    }
-                    await saveMetricSettings({ metric_max_idle_conns: n });
-                  }}
-                />
-              </>
-            )}
           </Flex>
         </Tabs.Content>
 
         <Tabs.Content value="migration" className="pt-3">
           {activeTab === "migration" ? (
-            <Flex direction="column" gap="3">
-              <MigrationCard />
-              <DatabaseMaintenanceCard mode="maintenance" />
-            </Flex>
+            <DatabaseMaintenanceCard mode="maintenance" />
           ) : null}
         </Tabs.Content>
       </Tabs.Root>
@@ -775,289 +601,6 @@ function MetricRetentionTable({
             <Save size={14} />
             {t("settings.metrics.save_changes")}
           </Button>
-        </Flex>
-      </Flex>
-    </SettingCard>
-  );
-}
-
-function StatusBadge({ status }: { status: MigrationStatus }) {
-  const { t } = useTranslation();
-  const colorMap: Record<
-    MigrationStatus,
-    "gray" | "blue" | "green" | "red" | "amber"
-  > = {
-    idle: "gray",
-    running: "blue",
-    completed: "green",
-    failed: "red",
-    canceled: "amber",
-  };
-  return (
-    <Badge color={colorMap[status]} variant="soft">
-      {t(`settings.metrics.status.${status}`)}
-    </Badge>
-  );
-}
-
-function MigrationCard() {
-  const { t } = useTranslation();
-  const { call } = useRPC2Call();
-
-  const [statusData, setStatusData] =
-    React.useState<MigrationStatusResponse | null>(null);
-  const [loadingStatus, setLoadingStatus] = React.useState(false);
-  const [starting, setStarting] = React.useState(false);
-  const [canceling, setCanceling] = React.useState(false);
-  const [sourceDsn, setSourceDsn] = React.useState("");
-
-  const fetchStatus = React.useCallback(
-    async (silent = false) => {
-      if (!silent) setLoadingStatus(true);
-      try {
-        const data = await call<unknown, MigrationStatusResponse>(
-          "admin:getMetricMigrationStatus",
-          {},
-        );
-        setStatusData(data);
-      } catch (e) {
-        if (!silent) {
-          toast.error(
-            t("settings.metrics.fetch_status_failed") +
-              ": " +
-              (e instanceof Error ? e.message : String(e)),
-          );
-        }
-      } finally {
-        if (!silent) setLoadingStatus(false);
-      }
-    },
-    [call, t],
-  );
-
-  React.useEffect(() => {
-    void fetchStatus(true);
-  }, [fetchStatus]);
-
-  // Poll migration status while it runs.
-  React.useEffect(() => {
-    const shouldPoll =
-      statusData?.status === "running" || statusData?.is_running;
-    if (!shouldPoll) return;
-    const timer = window.setInterval(() => {
-      void fetchStatus(true);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [statusData?.status, statusData?.is_running, fetchStatus]);
-
-  const status: MigrationStatus = statusData?.status ?? "idle";
-  const isRunning = statusData?.is_running ?? false;
-  const canStart = !isRunning && !starting;
-
-  const totalMetrics = statusData?.total_metrics ?? 0;
-  const metricsDone = statusData?.metrics_done ?? 0;
-  const migratedPoints = statusData?.migrated_points ?? 0;
-  const progressPercent =
-    totalMetrics > 0
-      ? Math.min(100, Math.round((metricsDone / totalMetrics) * 100))
-      : 0;
-  const showProgress = isRunning || status === "running";
-
-  const handleStart = async () => {
-    setStarting(true);
-    try {
-      const params: { source_dsn?: string } = {};
-      const dsn = sourceDsn.trim();
-      if (dsn) params.source_dsn = dsn;
-      await call("admin:startMetricMigration", params);
-      toast.success(t("settings.metrics.migration_started"));
-      await fetchStatus(true);
-    } catch (e) {
-      toast.error(
-        t("settings.metrics.migration_start_failed") +
-          ": " +
-          (e instanceof Error ? e.message : String(e)),
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    setCanceling(true);
-    try {
-      await call("admin:cancelMetricMigration", {});
-      toast.success(t("settings.metrics.migration_canceled"));
-      await fetchStatus(true);
-    } catch (e) {
-      toast.error(
-        t("settings.metrics.migration_cancel_failed") +
-          ": " +
-          (e instanceof Error ? e.message : String(e)),
-      );
-    } finally {
-      setCanceling(false);
-    }
-  };
-
-  return (
-    <SettingCard
-      title={t("settings.metrics.migration_card_title")}
-      description={t("settings.metrics.migration_card_description")}
-      direction="column"
-    >
-      <Flex direction="column" gap="3" className="w-full pt-3">
-        {/* Status row. */}
-        <Flex gap="2" align="center" wrap="wrap">
-          <Text size="2" weight="medium">
-            {t("settings.metrics.current_status")}:
-          </Text>
-          <StatusBadge status={status} />
-          <Button
-            variant="ghost"
-            size="1"
-            disabled={loadingStatus}
-            onClick={() => void fetchStatus()}
-          >
-            <RefreshCw
-              size={14}
-              className={loadingStatus ? "animate-spin" : ""}
-            />
-            {t("common.refresh")}
-          </Button>
-        </Flex>
-
-        {/* Source and target store details. */}
-        {statusData &&
-          (statusData.source_driver || statusData.target_driver) && (
-            <Flex gap="2" wrap="wrap">
-              {statusData.target_driver && (
-                <Badge variant="soft" color="green">
-                  {t("settings.metrics.migration_target")}:{" "}
-                  {statusData.target_driver}
-                  {statusData.target_dsn ? ` (${statusData.target_dsn})` : ""}
-                </Badge>
-              )}
-              {statusData.source_driver && (
-                <Badge variant="soft" color="gray">
-                  {t("settings.metrics.migration_source")}:{" "}
-                  {statusData.source_driver}
-                  {statusData.source_dsn ? ` (${statusData.source_dsn})` : ""}
-                </Badge>
-              )}
-            </Flex>
-          )}
-
-        {/* Progress bar. */}
-        {showProgress && (
-          <Flex direction="column" gap="1">
-            <Flex justify="between" align="center">
-              <Text size="1" color="gray">
-                {t("settings.metrics.migration_progress")}: {metricsDone} /{" "}
-                {totalMetrics}
-                {statusData?.current_metric
-                  ? ` · ${statusData.current_metric}`
-                  : ""}
-              </Text>
-              <Text size="1" color="gray">
-                {progressPercent}%
-              </Text>
-            </Flex>
-            <Progress value={progressPercent} size="2" />
-            <Text size="1" color="gray">
-              {t("settings.metrics.migrated_points")}:{" "}
-              {migratedPoints.toLocaleString()}
-            </Text>
-          </Flex>
-        )}
-
-        {/* Status callout. */}
-        {status === "running" && (
-          <Callout.Root color="blue" variant="surface">
-            <Callout.Icon>
-              <RefreshCw size={16} className="animate-spin" />
-            </Callout.Icon>
-            <Callout.Text>
-              {t("settings.metrics.migration_in_progress_hint")}
-            </Callout.Text>
-          </Callout.Root>
-        )}
-
-        {status === "completed" && (
-          <Callout.Root color="green" variant="surface">
-            <Callout.Icon>
-              <Info size={16} />
-            </Callout.Icon>
-            <Callout.Text>
-              {t("settings.metrics.migration_completed_hint")}
-            </Callout.Text>
-          </Callout.Root>
-        )}
-
-        {status === "canceled" && (
-          <Callout.Root color="amber" variant="surface">
-            <Callout.Icon>
-              <AlertTriangle size={16} />
-            </Callout.Icon>
-            <Callout.Text>
-              {t("settings.metrics.migration_canceled_hint")}
-            </Callout.Text>
-          </Callout.Root>
-        )}
-
-        {status === "failed" && (
-          <Callout.Root color="red" variant="surface">
-            <Callout.Icon>
-              <AlertTriangle size={16} />
-            </Callout.Icon>
-            <Callout.Text>
-              {statusData?.error
-                ? statusData.error
-                : t("settings.metrics.migration_failed_hint")}
-            </Callout.Text>
-          </Callout.Root>
-        )}
-
-        {/* Source DSN and action buttons. */}
-        <Flex direction="column" gap="2" className="w-full">
-          <label className="text-sm font-medium">
-            {t("settings.metrics.source_dsn_title")}
-          </label>
-          <Text size="1" color="gray">
-            {t("settings.metrics.source_dsn_description")}
-          </Text>
-          <Flex gap="2" align="center" wrap="wrap">
-            <TextField.Root
-              value={sourceDsn}
-              onChange={(e) => setSourceDsn(e.target.value)}
-              placeholder={t("settings.metrics.source_dsn_placeholder")}
-              style={{ minWidth: "260px", flex: 1 }}
-              disabled={isRunning}
-            />
-            {canStart && (
-              <Button disabled={starting} onClick={() => void handleStart()}>
-                <Database size={14} />
-                {starting
-                  ? t("settings.metrics.starting")
-                  : status === "completed"
-                    ? t("settings.metrics.start_again")
-                    : t("settings.metrics.start_migration")}
-              </Button>
-            )}
-            {isRunning && (
-              <Button
-                color="amber"
-                variant="soft"
-                disabled={canceling}
-                onClick={() => void handleCancel()}
-              >
-                <X size={14} />
-                {canceling
-                  ? t("settings.metrics.canceling")
-                  : t("settings.metrics.cancel_migration")}
-              </Button>
-            )}
-          </Flex>
         </Flex>
       </Flex>
     </SettingCard>

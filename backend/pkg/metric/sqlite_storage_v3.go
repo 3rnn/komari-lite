@@ -431,7 +431,7 @@ func (s *Store) fullSQLiteVacuum(ctx context.Context) error {
 }
 
 func (s *Store) incrementalSQLiteVacuum(ctx context.Context, pages int) error {
-	if s.cfg.Driver != DriverSQLite || !s.sqliteStorageV3 || pages <= 0 {
+	if !s.sqliteStorageV3 || pages <= 0 {
 		return nil
 	}
 	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`PRAGMA incremental_vacuum(%d)`, pages))
