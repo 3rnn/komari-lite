@@ -34,6 +34,9 @@ import {
   scheduleIdleAdminWarmup,
 } from "./utils/adminPreload";
 import { prefetchAdminDashboard } from "./utils/dashboardPrefetch";
+import { installStaleBuildRecovery } from "./utils/staleBuild";
+
+installStaleBuildRecovery();
 
 const AdminRoutePreloader = () => {
   const { account } = useAccount();
