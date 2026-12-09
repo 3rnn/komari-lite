@@ -18,11 +18,6 @@
   --node-offline-bg: #f3f8ffe6;
   --glass-download: #435eb7;
   --glass-alert: #8c5000;
-  --ping-good: #23866d;
-  --ping-calm: #68a98b;
-  --ping-watch: #bea45b;
-  --ping-high: #b98248;
-  --ping-critical: #bd655b;
 }
 .dark {
   --background: #0b1220;
@@ -43,11 +38,6 @@
   --node-offline-bg: #0b1220e6;
   --glass-download: #91a8ff;
   --glass-alert: #ffb77f;
-  --ping-good: #4dab8c;
-  --ping-calm: #7ab99b;
-  --ping-watch: #cabb72;
-  --ping-high: #d49b64;
-  --ping-critical: #da8174;
 }
 
 /* Solid, quiet surfaces instead of the upstream translucent glass and shadows. */
@@ -101,17 +91,22 @@ main { min-width: 0; }
   width: min(68%, 4px);
   margin-inline: auto;
 }
-.node-card .group\/ping-panel .bg-signal-1 { background-color: var(--ping-good); }
-.node-card .group\/ping-panel .bg-signal-2 { background-color: var(--ping-calm); }
-.node-card .group\/ping-panel .bg-signal-3 { background-color: var(--ping-watch); }
-.node-card .group\/ping-panel .bg-signal-4 { background-color: var(--ping-high); }
-.node-card .group\/ping-panel .bg-signal-5 { background-color: var(--ping-critical); }
+.node-card .group\/ping-panel .bg-signal-1 { background-color: var(--primary); }
+.node-card .group\/ping-panel .bg-signal-2 { background-color: color-mix(in srgb, var(--primary) 80%, var(--node-data-bg)); }
+.node-card .group\/ping-panel .bg-signal-3 { background-color: color-mix(in srgb, var(--primary) 62%, var(--node-data-bg)); }
+.node-card .group\/ping-panel .bg-signal-4 { background-color: color-mix(in srgb, var(--primary) 45%, var(--node-data-bg)); }
+.node-card .group\/ping-panel .bg-signal-5 { background-color: var(--glass-alert); }
+.node-card .bg-success { background-color: var(--primary); }
+.node-card .bg-info { background-color: var(--glass-download); }
+.node-card .bg-warning { background-color: var(--glass-alert); }
+.node-card .text-success { color: var(--primary); }
+.node-card .text-info { color: var(--glass-download); }
 .chip-pill, .node-tag, .node-card .chip-pill, .node-card .node-tag {
   border: 1px solid var(--border);
   border-radius: 3px;
   background: var(--glass-control);
 }
-.node-card .chip-online { color: var(--success); }
+.node-card .chip-online { color: var(--primary); }
 .node-card .chip-offline { color: var(--destructive); }
 .icon-btn, .btn-primary, .segmented-control, .segment-btn { border-radius: 3px; }
 .icon-btn:hover { color: var(--foreground); background: var(--glass-control); }

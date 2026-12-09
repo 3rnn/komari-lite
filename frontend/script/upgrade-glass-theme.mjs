@@ -7,6 +7,12 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const knownVersions = [
+  // Exact deployed Glass homepage before the card palette matched the list.
+  new Map([
+    ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
+    ["dist/index.html", "8e380ce26e4d4f8e043a6f9c5c66e72b7f6e6b8df34bd7bab29733ae44461775"],
+    ["dist/_next/static/chunks/3859ru-987bd805.js", "987bd8050aecfba68f4284f8d96fd72d3da9f76db966fa063ee02ed72f09fd9e"],
+  ]),
   // Exact deployed Glass homepage with the original list traffic column.
   new Map([
     ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
@@ -148,6 +154,7 @@ const knownVersions = [
   ]),
 ];
 const knownVisualStyles = new Map([
+  ["glass-visual-9afe8704.css", "9afe8704dc4fd395e66585a6c5b4dd68e6c97473b5b9de7194362cfcbe6efc00"],
   ["glass-visual-053cf0c5.css", "053cf0c54fa9eb0f6c23450cb19c53aebd5ec2cb065532e97799f7e0f28d8003"],
   ["glass-visual-ddb19e8e.css", "ddb19e8e33ed360c352d0b4a0d3141fa1f32c4ae4fd02be99ae9ded3e9377825"],
   ["glass-visual-02b6afeb.css", "02b6afebc451601aa1a85641822451d1bfb80d0919866f3f8520c9924282713a"],
