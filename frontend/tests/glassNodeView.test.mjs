@@ -113,3 +113,28 @@ test("list headers sort by value, keep offline nodes last, and remember the choi
   assert.deepEqual(names(), ["a", "b", "z"], "sort survives reopening");
   await act(() => tree.unmount());
 });
+
+test("the Reset column shows the next traffic reset in Shanghai time and sorts soonest first", async () => {
+  const fixed = Date.UTC(2026, 11, 9, 4);
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [fixed])); }
+    static now() { return fixed; }
+  }
+  const fleet = [
+    { uuid: "late", name: "late", online: true, traffic_reset_day: 7 },
+    { uuid: "soon", name: "soon", online: true, traffic_reset_day: 10 },
+    { uuid: "short", name: "short", online: true, traffic_reset_day: 31 },
+    { uuid: "none", name: "none", online: true, traffic_reset_day: 0 },
+  ];
+  const storage = { getItem: () => null, setItem() {}, removeItem() {} };
+  const { glassNodeTable } = homepage(storage, { useGlassNodePing: () => ({ tasks: [] }), Date: FixedDate });
+  let tree;
+  await act(() => { tree = create(jsx(glassNodeTable, { nodes: fleet, settings: {}, pingEnabled: false })); });
+  const cells = () => tree.root.findAll(node => node.type === "td" && node.props.className === "node-cell-reset node-cell-secondary");
+  const text = cell => cell.findAll(node => node.type === "span" && typeof node.props.children === "string").map(span => span.props.children).join(" ") || cell.props.children;
+  assert.deepEqual(cells().map(text), ["Jan 7 in 29d", "Dec 10 tomorrow", "Dec 31 in 22d", "—"]);
+  const sortButton = tree.root.findAll(node => node.type === "button" && node.props.title === "Sort by Reset")[0];
+  await act(() => sortButton.props.onClick());
+  assert.deepEqual(tree.root.findAllByType("a").map(link => link.props.href.split("/").pop()), ["soon", "short", "late", "none"]);
+  await act(() => tree.unmount());
+});
