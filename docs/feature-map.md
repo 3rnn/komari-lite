@@ -12,7 +12,7 @@ Each row says how a user reaches the feature and what evidence proves it works.
 |---|---|---|---|
 | Overview: nodes online, total traffic, asset value | keep | `/` | Summary shows `N / M` online that matches `/api/nodes`, no console errors |
 | Realtime throughput chart and per-node throughput list | keep | `/` | Live samples appear within one report interval of an online Agent; the list order does not change between samples |
-| Node list and card views, search, sortable columns | keep | `/` → List / Cards, "Find a node", list headers | Every node in `/api/nodes` renders; search filters by name; a header click sorts and survives reload |
+| Node list and card views, search, sortable columns, next traffic reset | keep | `/` → List / Cards, "Find a node", list headers | Every node in `/api/nodes` renders; search filters by name; a header click sorts and survives reload |
 | Node detail: load history and ping history | keep | `/instance/<uuid>` | Charts render from `/api/records/load` and `/api/records/ping` |
 | Light and dark theme | keep | `/` header toggle | Toggle persists across reload |
 
