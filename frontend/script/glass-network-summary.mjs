@@ -163,11 +163,11 @@ function GlassNetworkPanels({ nodes, feedLive, overview, history }) {
       }),
     ] }),
     L.jsxs("section", { className: "glass-instrument glass-ranking", "aria-labelledby": "glass-ranking-title", children: [
-      L.jsx("h2", { id: "glass-ranking-title", children: "Throughput by node" }),
+      L.jsx("h2", { id: "glass-ranking-title", children: "Top throughput" }),
       ranked.length ? L.jsx("ol", {
-        className: "overview-network-ranking", tabIndex: 0, "aria-label": "Live throughput by node, upload plus download",
-        children: ranked.toSorted((a, b) => a.name.localeCompare(b.name) || (a.uuid < b.uuid ? -1 : 1)).map(node => L.jsxs("li", {
-          className: "overview-network-rank-row", title: `${node.name}: ${ej(node.speed)}`,
+        className: "overview-network-ranking", tabIndex: 0, "aria-label": "Top 5 nodes by live throughput, upload plus download",
+        children: ranked.slice(0, 5).map((node, index) => L.jsxs("li", {
+          className: "overview-network-rank-row", title: `${index + 1}. ${node.name}: ${ej(node.speed)}`,
           children: [
             L.jsx("span", { className: "overview-network-host", children: node.name }),
             L.jsx("span", { className: "node-meter", "aria-hidden": true, children:
