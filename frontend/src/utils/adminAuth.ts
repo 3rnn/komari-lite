@@ -12,19 +12,14 @@ export type AccountPreferences = {
   language?: string;
 };
 
-const supportedAccountLanguages = new Set([
-  "en-US",
-  "zh-CN",
-]);
+const supportedAccountLanguages = new Set(["en-US"]);
 
 export function normalizeAccountPreferenceLanguage(language?: string | null) {
   const normalized = (language ?? "").trim().replace(/_/g, "-");
   if (supportedAccountLanguages.has(normalized)) return normalized;
 
   const lower = normalized.toLowerCase();
-  if (lower === "en" || lower.startsWith("en-")) return "en-US";
-  // The panel offers English and Simplified Chinese; historic preferences fall back to the existing locale.
-  if (lower === "zh" || lower.startsWith("zh-")) return "zh-CN";
+  if (lower === "en" || lower.startsWith("en-") || lower === "zh" || lower.startsWith("zh-")) return "en-US";
   return "";
 }
 

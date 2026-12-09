@@ -2,15 +2,12 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import en from "./locales/en.json";
-import zh_CN from "./locales/zh_CN.json";
 import {
   LANGUAGE_STORAGE_KEY,
   readStoredLanguage,
   writeLanguageCookie,
 } from "@/utils/language";
 
-// Legacy locale identifiers remain available for stored preferences, but only
-// English is offered to new users through the language switcher.
 const resources = {
   en: {
     translation: en,
@@ -28,18 +25,6 @@ const resources = {
   "en-AU": {
     translation: en,
   },
-  "zh-CN": {
-    translation: zh_CN,
-  },
-  "zh-SG": {
-    translation: zh_CN,
-  },
-  "zh-HK": {
-    translation: zh_CN,
-  },
-  "zh-MO": {
-    translation: zh_CN,
-  },
 };
 
 writeLanguageCookie(readStoredLanguage());
@@ -56,7 +41,8 @@ void i18n
   .init({
     resources,
     fallbackLng: "en-US",
-    lng: readStoredLanguage() || "en-US",
+    lng: "en-US",
+    supportedLngs: Object.keys(resources),
     interpolation: {
       escapeValue: false, // React handles XSS
     },
