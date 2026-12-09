@@ -439,7 +439,7 @@ body, * {
 }
 
 .admin-node-table {
-  min-width: 960px;
+  min-width: 1080px;
 }
 
 .admin-node-table thead th {
@@ -992,7 +992,8 @@ body, * {
   }
   .admin-node-actions {
     display: grid !important;
-    grid-template-columns: repeat(2, 2.5rem);
+    grid-template-columns: repeat(6, 2.5rem);
+    justify-content: end;
     gap: 0.25rem !important;
   }
 
@@ -1911,6 +1912,11 @@ html[data-admin-shell-active="true"] :is(.rt-TextFieldRoot, .rt-SelectTrigger) {
   padding-block: 0;
 }
 
+.admin-node-network .admin-network-trigger {
+  justify-self: start;
+  margin-left: 0.25rem;
+}
+
 .admin-node-network .admin-address-value {
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -1964,8 +1970,23 @@ html[data-admin-shell-active="true"] :is(.rt-TextFieldRoot, .rt-SelectTrigger) {
   color: var(--red-11);
 }
 
-.admin-node-table .admin-node-actions {
+.admin-node-actions {
+  display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.admin-node-actions > button:not([data-accent-color="red"]) {
+  color: var(--gray-11) !important;
+}
+
+.admin-node-actions > button:not([data-accent-color="red"]):hover {
+  color: var(--accent-11) !important;
+}
+
+.admin-node-actions > button[data-action="delete"] {
+  margin-left: 0.375rem !important;
 }
 
 @media (max-width: 767px) {

@@ -35,7 +35,7 @@ test("admin node table keeps persisted ordering and prioritizes identity and bil
   assert.doesNotMatch(pageSource, /ResourceStatus|TrafficQuota|ResourceUsage/);
   assert.match(pageSource, /className="admin-node-group"/);
   assert.match(pageSource, /className="admin-node-remark"/);
-  assert.match(pageSource, /w-\[232px\].*admin\.nodeTable\.billing/);
+  assert.match(pageSource, /<TableHead>\{t\("admin\.nodeTable\.billing"\)\}/);
   assert.match(pageSource, /nodeTable\.agent[\s\S]*publicVersion\(node\.version\)/);
   assert.match(pageSource, /admin-node-country-flag/);
   assert.match(pageSource, /reorderEnabled=\{!searchTerm\.trim\(\) && statusFilter === "all" && !routeNode && !routeAlert\}/);
@@ -143,7 +143,7 @@ test("admin tables share one header color and mobile actions stay compact", () =
   assert.match(globalCssSource, /\.admin-card-actions button \{[\s\S]*background-color: transparent !important/);
   assert.match(globalCssSource, /\.admin-card-actions button:hover \{[\s\S]*background-color: var\(--accent-a3\)/);
   assert.match(globalCssSource, /\.admin-node-table tbody td:first-child[\s\S]*position: absolute/);
-  assert.match(globalCssSource, /\.admin-node-actions[\s\S]*grid-template-columns: repeat\(2, 2\.5rem\)/);
+  assert.match(globalCssSource, /\.admin-node-actions[\s\S]*grid-template-columns: repeat\(6, 2\.5rem\)/);
   assert.match(globalCssSource, /\.admin-node-country-flag > span \{[\s\S]*width: 28px[\s\S]*height: 21px/);
   assert.match(globalCssSource, /\.admin-node-actions > button \{[\s\S]*min-width: 2rem[\s\S]*min-height: 2rem/);
   assert.match(globalCssSource, /\.admin-sortable-table tbody td:first-child[\s\S]*position: absolute/);
@@ -185,8 +185,8 @@ test("desktop node table keeps readable name and network columns while resizing"
   );
   assert.match(pageSource, /TableCell className="w-\[44px\] px-2 align-middle"/);
   assert.match(pageSource, /TableHead className="w-\[44px\]"/);
-  assert.match(pageSource, /<TableHead>\{t\("admin\.nodeTable\.name"\)\}<\/TableHead>/, "the name column takes the remaining width");
-  for (const width of ["236px", "104px", "232px", "96px"]) {
+  assert.match(pageSource, /<TableHead>\{t\("admin\.nodeTable\.billing"\)\}<\/TableHead>/, "billing takes the remaining width");
+  for (const width of ["20%", "24%", "9%", "232px"]) {
     assert.match(pageSource, new RegExp(`TableHead className="w-\\[${width}\\]"`));
   }
   assert.doesNotMatch(pageSource, /data-label=\{t\("common\.group", "Group"\)\}/, "group sits beside the name, not in its own column");

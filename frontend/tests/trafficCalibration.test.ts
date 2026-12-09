@@ -6,17 +6,13 @@ import { AVAILABLE_LOCALES } from "./localeFixtures.ts";
 
 const source = readFileSync(path.resolve("src/pages/admin/index.tsx"), "utf8");
 
-test("rows show Edit and a More menu; calibration sits between billing and a separated delete", () => {
+test("every row action is a visible button; calibration sits between billing and delete", () => {
   const actions = source.slice(source.indexOf("const ActionButtons"), source.indexOf("function TrafficCalibrationButton"));
-  assert.equal((actions.match(/<IconButton/g) ?? []).length, 2, "only Edit and More are row buttons");
-  const billing = actions.indexOf('setActive("billing")');
-  const calibration = actions.indexOf('setActive("calibration")');
-  const separator = actions.indexOf("<DropdownMenu.Separator />");
-  const deletion = actions.indexOf('<DropdownMenu.Item color="red" onSelect={() => setActive("delete")}>');
-  assert.ok(billing >= 0);
-  assert.ok(calibration > billing);
-  assert.ok(separator > calibration);
-  assert.ok(deletion > separator, "delete is last, after a separator");
+  assert.doesNotMatch(actions, /DropdownMenu/, "no action hides in a menu");
+  const order = ["edit", "install", "billing", "calibration", "token", "delete"].map((key) => actions.indexOf(`{ key: "${key}"`));
+  assert.ok(order.every((index) => index >= 0));
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "delete is last");
+  assert.match(actions, /color=\{key === "delete" \? "red" : "gray"\}/);
   assert.match(actions, /<TrafficCalibrationButton \{\.\.\.dialog\("calibration"\)\} \/>/);
 });
 
