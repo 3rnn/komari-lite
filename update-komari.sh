@@ -297,9 +297,9 @@ prepare_versioned_controller() {
 
 validate_versioned_transaction_preflight() {
   local output
-  if ! output="$(PYTHONDONTWRITEBYTECODE=1 python3 - "$controller" "$root" "$state_dir" "$service" "$stage/$asset" "$expected_sha" "$stage/Glass.zip" "$theme_sha" "$target_version" 2>&1 <<'PY'
+  if ! output="$(PYTHONDONTWRITEBYTECODE=1 python3 - "$controller" "$root" "$state_dir" "$service" "$systemctl_path" "$stage/$asset" "$expected_sha" "$stage/Glass.zip" "$theme_sha" "$target_version" 2>&1 <<'PY'
 import argparse, importlib.util, pathlib, sys
-controller, root, state_dir, service, binary, sha256, bundle, bundle_sha, version = sys.argv[1:]
+controller, root, state_dir, service, systemctl, binary, sha256, bundle, bundle_sha, version = sys.argv[1:]
 spec = importlib.util.spec_from_file_location('komari_safe_upgrade_preflight', controller)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -308,7 +308,7 @@ args = argparse.Namespace(
     state_dir=state_dir,
     unit_dir='/etc/systemd/system',
     service=service,
-    systemctl='systemctl',
+    systemctl=systemctl,
     http_base='http://127.0.0.1:25774',
     binary=binary,
     sha256=sha256,
@@ -577,6 +577,8 @@ done
 
 (( EUID == 0 )) || die 'Run this script as root.'
 for command in bash curl python3 sha256sum systemctl install mv cp awk sed date stat realpath readlink; do require_command "$command"; done
+systemctl_path="$(command -v systemctl)"
+[[ "$systemctl_path" == /* ]] || die "systemctl must resolve to an absolute path: $systemctl_path"
 root="$(realpath -e -- "$root" 2>/dev/null || printf '%s' "$root")"
 if (( recover_flat == 1 )); then
   recover_flat_interrupted_transaction
@@ -655,7 +657,7 @@ fi
 
 if [[ "$layout" == 'versioned' ]]; then
   log 'Delegating the versioned transaction to the installed safe-upgrade controller.'
-  "$controller" upgrade --root "$root" --state-dir "$state_dir" --service "$service" \
+  "$controller" upgrade --root "$root" --state-dir "$state_dir" --service "$service" --systemctl "$systemctl_path" \
     --binary "$stage/$asset" --sha256 "$expected_sha" --expected-version "$target_version" \
     --theme-bundle "$stage/Glass.zip" --theme-sha256 "$theme_sha" || die 'Safe-upgrade controller failed. It retains the authoritative transaction journal and recovery state; run its documented recovery only after review.'
   [[ -L "$root/current" && "$(readlink -- "$root/current")" == "releases/$target_version" ]] || die 'Safe-upgrade controller returned success but current symlink is not the requested release.'
