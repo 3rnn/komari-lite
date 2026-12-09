@@ -61,7 +61,7 @@ test("the shipped summary renders rates and the separate ranking with escaped ho
   assert.match(rendered, /16.00 MB\/s/);
   assert.match(rendered, /8.00 MB\/s/);
   assert.match(rendered, /507.55 GB/);
-  assert.match(rendered, /Active assets ¥821.71/);
+  assert.match(rendered, /Fleet value ¥821.71/);
   assert.match(rendered, /Nodes online/);
   assert.match(rendered, /Upload signal over the past 60 seconds/);
   assert.match(rendered, /Download signal over the past 60 seconds/);
@@ -88,7 +88,7 @@ test("ranking is one keyboard-focusable rail and expires a lower-ranked sample f
   await act(() => { tree = create(jsx(Summary, {})); });
   const rail = () => tree.root.findByProps({ className: "overview-network-ranking" });
   assert.equal(rail().props.tabIndex, 0);
-  assert.match(rail().props["aria-label"], /Live throughput ranking/);
+  assert.match(rail().props["aria-label"], /Live throughput by node/);
   assert.equal(tree.root.findAllByProps({ className: "overview-network-rank-row" }).length, 9);
   assert.equal([...timers.values()][0].delay, 1001);
   clock += 1001;

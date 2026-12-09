@@ -350,7 +350,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
                 item.labelKey,
                 "flex w-4 h-5 items-center justify-center",
               )}
-              <Text className="text-xs font-medium uppercase tracking-[0.08em]" weight="medium" style={{ flex: 1 }}>
+              <Text className="text-sm font-medium" weight="medium" style={{ flex: 1 }}>
                 {item.rawLabel || t(item.labelKey)}
               </Text>
               <ChevronDownIcon
@@ -667,7 +667,7 @@ const SidebarItem = ({
           <span className="km-admin-nav-icon flex w-4 h-5 items-center justify-center">
             {icon}
           </span>
-          <Text className="text-xs font-medium uppercase tracking-[0.08em]" weight="medium" style={{ flex: 1 }}>
+          <Text className="text-sm font-medium" weight="medium" style={{ flex: 1 }}>
             {children}
           </Text>
         </Flex>
@@ -691,7 +691,7 @@ const SidebarItem = ({
           {icon}
         </span>
         <Text
-          className="text-xs font-medium uppercase tracking-[0.08em]"
+          className="text-sm font-medium"
           weight={isActive ? "bold" : "medium"}
           style={{ flex: 1 }}
         >

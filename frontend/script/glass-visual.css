@@ -106,7 +106,7 @@ main { min-width: 0; }
   border-radius: 3px;
   background: var(--glass-control);
 }
-.node-card .chip-online { color: var(--primary); }
+.chip-online, .node-card .chip-online { color: var(--primary); }
 .node-card .chip-offline { color: var(--destructive); }
 .icon-btn, .btn-primary, .segmented-control, .segment-btn { border-radius: 3px; }
 .icon-btn:hover { color: var(--foreground); background: var(--glass-control); }
@@ -189,7 +189,7 @@ main { min-width: 0; }
   font: 650 clamp(1rem, 1.8vw, 1.4rem)/1.2 var(--telemetry-font);
   overflow-wrap: anywhere;
 }
-.glass-overview-assets { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; color: var(--muted-foreground); font: .73rem/1.4 var(--telemetry-font); }
+.glass-overview-assets { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; color: var(--muted-foreground); font-size: .84rem; line-height: 1.4; }
 .glass-network-panels { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: .75rem; }
 .glass-instrument { position: relative; padding: .85rem 1rem; }
 .glass-instrument::after, .node-view-grid .node-card::after {
@@ -269,10 +269,6 @@ main { min-width: 0; }
   margin: .55rem 0 0;
   padding: 0 .2rem 0 0;
   list-style: none;
-  max-height: 8.6rem;
-  overflow: auto;
-  scrollbar-color: var(--border) transparent;
-  scrollbar-width: thin;
 }
 .overview-network-ranking:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .overview-network-rank-row {
@@ -340,4 +336,17 @@ main { min-width: 0; }
   .node-view-controls { width: 100%; }
   .node-view-search { flex: 1; min-width: 0; }
   .node-probe-value { gap: .25rem; }
+}
+.node-sort { display: inline-flex; align-items: center; gap: .3rem; padding: 0; border: 0; color: inherit; font: inherit; background: none; cursor: pointer; }
+.node-sort:hover { color: var(--foreground); }
+.node-sort:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.node-sort-mark { min-width: .6rem; color: var(--primary); font-size: .6rem; }
+.node-traffic-cap { color: var(--muted-foreground); font-size: .72rem; }
+.glass-detail { display: flex; flex-direction: column; gap: .875rem; }
+.glass-detail > * { margin: 0 !important; }
+.glass-detail > :nth-child(2) { order: 3; }
+@media (max-width: 640px) {
+  .glass-infrastructure { display: contents; }
+  .glass-node-home > section[aria-labelledby="glass-nodes"] { order: 1; }
+  .glass-network-panels { order: 2; }
 }

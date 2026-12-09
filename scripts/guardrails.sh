@@ -52,6 +52,10 @@ metric_go_direct_deps() {
     /^require [^(]/ && !/indirect/ { n++ }
     END { print n + 0 }'
 }
+metric_cjk_text_lines() {
+  git grep -I -h -P '(*UTF)[\x{3000}-\x{303f}\x{3400}-\x{9fff}\x{ff00}-\x{ffef}]' \
+    -- ':!*_test.go' ':!backend/web/public' ':!deploy/compat' | count
+}
 metric_npm_deps() {
   awk '
     /"(dependencies|devDependencies)"[[:space:]]*:/ { d = 1; next }
@@ -75,6 +79,7 @@ metrics=(
   deploy_entrypoints
   go_direct_deps
   npm_deps
+  cjk_text_lines
 )
 
 hint() {
@@ -90,6 +95,7 @@ hint() {
     tracked_archives) echo "Publish archives as release assets, not tracked files." ;;
     deploy_entrypoints) echo "Extend an existing deploy path instead of adding another." ;;
     go_direct_deps|npm_deps) echo "Use the standard library or an existing dependency." ;;
+    cjk_text_lines) echo "Komari Lite is English-only; write the text in English." ;;
   esac
 }
 

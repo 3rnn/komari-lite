@@ -443,9 +443,7 @@ body, * {
 }
 
 .admin-node-table thead th {
-  font-size: 0.6875rem;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
   color: var(--gray-11);
 }
 
@@ -1003,7 +1001,7 @@ body, * {
   }
   .admin-node-actions {
     display: grid !important;
-    grid-template-columns: repeat(7, minmax(2.5rem, 1fr));
+    grid-template-columns: repeat(2, 2.5rem);
     gap: 0.25rem !important;
   }
 
@@ -1704,18 +1702,14 @@ html[data-reduce-motion="true"] .rt-BaseDialogContent {
 }
 
 .km-kicker {
-  font-family: var(--km-metric-font);
   color: var(--km-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
 .km-page-title {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: normal;
 }
 
 [data-admin-shell] {
@@ -1815,4 +1809,9 @@ html[data-admin-shell-active="true"] :is(.rt-TextFieldRoot, .rt-SelectTrigger) {
   .km-admin-scroll {
     padding: 0.75rem;
   }
+}
+
+.admin-agent-version[data-outdated="true"] {
+  color: var(--amber-11);
+  font-weight: 500;
 }

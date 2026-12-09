@@ -143,7 +143,7 @@ test("admin tables share one header color and mobile actions stay compact", () =
   assert.match(globalCssSource, /\.admin-card-actions button \{[\s\S]*background-color: transparent !important/);
   assert.match(globalCssSource, /\.admin-card-actions button:hover \{[\s\S]*background-color: var\(--accent-a3\)/);
   assert.match(globalCssSource, /\.admin-node-table tbody td:first-child[\s\S]*position: absolute/);
-  assert.match(globalCssSource, /\.admin-node-actions[\s\S]*grid-template-columns: repeat\(7/);
+  assert.match(globalCssSource, /\.admin-node-actions[\s\S]*grid-template-columns: repeat\(2, 2\.5rem\)/);
   assert.match(globalCssSource, /\.admin-node-country-flag > span \{[\s\S]*width: 28px[\s\S]*height: 21px/);
   assert.match(globalCssSource, /\.admin-node-actions > button \{[\s\S]*min-width: 2rem[\s\S]*min-height: 2rem/);
   assert.match(globalCssSource, /\.admin-sortable-table tbody td:first-child[\s\S]*position: absolute/);

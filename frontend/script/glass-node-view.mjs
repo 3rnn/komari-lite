@@ -46,29 +46,93 @@ function rW() {
   });
 }
 
+const glassSortStorageKey = "komari-glass-node-sort";
+
+function glassNodeSortValue(node, key, latencies) {
+  if (key === "name") return node.name.toLowerCase();
+  if (!node.online) return null;
+  const ratio = (used, total) => total > 0 && Number.isFinite(used) ? used / total : null;
+  if (key === "uptime") return Number.isFinite(node.uptime) ? node.uptime : null;
+  if (key === "cpu") return Number.isFinite(node.cpu) ? node.cpu : null;
+  if (key === "memory") return ratio(node.ram, node.mem_total);
+  if (key === "disk") return ratio(node.disk, node.disk_total);
+  if (key === "traffic") {
+    const used = eE(node.net_total_up, node.net_total_down, node.traffic_limit_type);
+    return node.traffic_limit > 0 ? ratio(used, node.traffic_limit) : null;
+  }
+  if (key === "latency") return Number.isFinite(latencies[node.uuid]) ? latencies[node.uuid] : null;
+  return null;
+}
+
+function sortGlassNodes(nodes, sort, latencies = {}) {
+  if (!sort) return nodes;
+  const direction = sort.direction === "desc" ? -1 : 1;
+  return nodes.map((node, index) => ({ node, index, value: glassNodeSortValue(node, sort.key, latencies) }))
+    .sort((a, b) => {
+      if (a.value === null || b.value === null) return (a.value === null) - (b.value === null) || a.index - b.index;
+      const order = typeof a.value === "string" ? a.value.localeCompare(b.value) : a.value - b.value;
+      return order * direction || a.index - b.index;
+    })
+    .map(entry => entry.node);
+}
+
+function readGlassNodeSort() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(glassSortStorageKey) ?? "null");
+    if (saved && typeof saved.key === "string" && (saved.direction === "asc" || saved.direction === "desc")) return saved;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function glassNodeTable({ nodes, settings, pingEnabled, goInstance }) {
+  const [sort, setSort] = R.useState(readGlassNodeSort);
+  const [latencies, setLatencies] = R.useState({});
+  const reportLatency = R.useCallback((uuid, value) => setLatencies(previous =>
+    previous[uuid] === value ? previous : { ...previous, [uuid]: value }), []);
   const columns = [
-    ["Node", ""], ["Uptime", "node-cell-secondary"], ["CPU", "node-cell-metric"],
-    ["Memory", "node-cell-metric"], ["Disk", "node-cell-metric"],
-    ["Traffic", "node-cell-traffic"],
-    ...(pingEnabled ? [["Latency · 1h avg", "node-cell-latency"], ["Loss · 1h", ""]] : []),
+    ["Node", "", "name"], ["Uptime", "node-cell-secondary", "uptime"], ["CPU", "node-cell-metric", "cpu"],
+    ["Memory", "node-cell-metric", "memory"], ["Disk", "node-cell-metric", "disk"],
+    ["Traffic", "node-cell-traffic", "traffic"],
+    ...(pingEnabled ? [["Latency · 1h avg", "node-cell-latency", "latency"], ["Loss · 1h", "", null]] : []),
   ];
+  function selectSort(key) {
+    const next = sort?.key !== key ? { key, direction: key === "name" ? "asc" : "desc" }
+      : sort.direction === (key === "name" ? "asc" : "desc") ? { key, direction: key === "name" ? "desc" : "asc" } : null;
+    setSort(next);
+    try {
+      if (next) localStorage.setItem(glassSortStorageKey, JSON.stringify(next));
+      else localStorage.removeItem(glassSortStorageKey);
+    } catch {
+      return;
+    }
+  }
+  const header = ([label, className, key]) => {
+    if (!key) return L.jsx("th", { scope: "col", className, children: label }, label);
+    const active = sort?.key === key;
+    return L.jsx("th", { scope: "col", className, "aria-sort": active ? (sort.direction === "asc" ? "ascending" : "descending") : "none",
+      children: L.jsxs("button", { type: "button", className: "node-sort", onClick: () => selectSort(key),
+        title: `Sort by ${label}`, children: [label, L.jsx("span", { className: "node-sort-mark", "aria-hidden": true,
+          children: active ? (sort.direction === "asc" ? "▲" : "▼") : "" })] }),
+    }, label);
+  };
   return L.jsx("div", { className: "node-table-panel", children: L.jsxs("table", {
     className: "node-table", "aria-labelledby": "glass-nodes", children: [
-      L.jsx("thead", { children: L.jsx("tr", { children: columns.map(([label, className]) =>
-        L.jsx("th", { scope: "col", className, children: label }, label)),
-      }) }),
-      L.jsx("tbody", { children: nodes.map(node =>
-        L.jsx(GlassNodeRow, { node, settings, pingEnabled, goInstance }, node.uuid)),
+      L.jsx("thead", { children: L.jsx("tr", { children: columns.map(header) }) }),
+      L.jsx("tbody", { children: sortGlassNodes(nodes, sort, latencies).map(node =>
+        L.jsx(GlassNodeRow, { node, settings, pingEnabled, goInstance, reportLatency }, node.uuid)),
       }),
     ],
   }) });
 }
 
-function GlassNodeRow({ node, settings, pingEnabled, goInstance }) {
+function GlassNodeRow({ node, settings, pingEnabled, goInstance, reportLatency }) {
   const selection = resolveNodePingSelection(settings.showCarrierPing, { preferredId: settings.preferredPingTaskId },
     node.display_ping_task_ids, node.display_ping_task_id);
   const ping = useGlassNodePing(node.uuid, pingEnabled, 1, selection);
+  const reportedLatency = Number.isFinite(ping.avgLatency) ? ping.avgLatency : null;
+  R.useEffect(() => { reportLatency?.(node.uuid, reportedLatency); }, [reportLatency, node.uuid, reportedLatency]);
   const tasks = ping.showAll ? ping.tasks : [{
     id: "selected", name: ping.selectedName, avgLatency: ping.avgLatency,
     latencyDisplay: ping.latencyDisplay, lossDisplay: ping.lossDisplay,
@@ -123,7 +187,9 @@ function GlassNodeRow({ node, settings, pingEnabled, goInstance }) {
       L.jsxs("span", { className: "node-traffic-value", children: [
         L.jsx("span", { children: trafficPercent === null
           ? (hasTraffic ? eO(traffic, 1) : "—") : `${trafficPercent.toFixed(1)}%` }),
-        trafficPercent === null ? null : meter(trafficPercent),
+        trafficPercent === null
+          ? (hasTraffic ? L.jsx("span", { className: "node-traffic-cap", children: "no cap" }) : null)
+          : meter(trafficPercent),
       ] }),
     }),
     ...(pingEnabled ? [

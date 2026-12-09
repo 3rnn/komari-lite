@@ -131,6 +131,20 @@ replaceOnce('children:"Open admin"})]}):(0,L.jsx)("div",{className:"node-view-gr
 replaceOnce('(0,L.jsx)(rl,{region:e.region,size:19})]})]}),(0,L.jsxs)("div"', '(0,L.jsx)(rl,{region:e.region,size:19}),L.jsx("span",{className:"glass-spearhead","aria-hidden":true})]})]}),(0,L.jsxs)("div"');
 replaceOnce('(0,L.jsx)("img",{src:"/favicon.ico",alt:"",className:"size-9 shrink-0 object-contain"})', 'L.jsx("span",{className:"glass-site-mark","aria-hidden":true,title:"Undertaker"})');
 replaceOnce('title:"Open admin",children:(0,L.jsx)(eJ,{className:"size-[18px]"})', 'title:"Open admin",children:"Admin"');
+function replaceEach(before, after, count) {
+  if (patched.split(before).length !== count + 1) throw new Error(`expected ${count} Glass anchors: ${before}`);
+  patched = patched.replaceAll(before, after);
+}
+replaceOnce('(0,L.jsx)("img",{src:rj(e.os).image,alt:rA(e.os),title:rA(e.os),className:"size-4 object-contain",loading:"lazy",onError:e=>{e.currentTarget.style.display="none"}}),', "");
+replaceOnce('(0,L.jsx)("img",{src:rj(a.os).image,alt:rA(a.os),className:"size-3.5 shrink-0 object-contain",onError:e=>{e.currentTarget.style.display="none"}}),', "");
+replaceOnce('let OM="#f43f5e",ON="#0ea5a5",O_="#f59e0b",OC="#10b981",OI="#3b82f6",', 'let OM="var(--primary)",ON="var(--primary)",O_="var(--primary)",OC="var(--primary)",OI="var(--glass-download)",');
+replaceOnce('{label:"1 hours",hours:1},{label:"4 hours",hours:4},{label:"1 days",hours:24}', '{label:"1 hour",hours:1},{label:"4 hours",hours:4},{label:"1 day",hours:24}');
+replaceOnce('[o,l]=(0,R.useState)("load"),[s,u]=(0,R.useState)(0)', '[o,l]=(0,R.useState)("load"),[s,u]=(0,R.useState)(1)');
+replaceOnce("y=jd.filter(e=>e.hours>0&&e.hours<=h);", "y=jd.filter(e=>e.hours>0&&e.hours<=h);m.some(e=>e.hours===s)||(s=0);");
+replaceOnce('return(0,L.jsxs)("div",{className:"space-y-3.5",children:[(0,L.jsx)("section",{className:"glass-panel rounded-lg px-4 py-3.5 sm:px-5"', 'return(0,L.jsxs)("div",{className:"glass-detail space-y-3.5",children:[(0,L.jsx)("section",{className:"glass-panel rounded-lg px-4 py-3.5 sm:px-5"');
+replaceOnce("`/images/flags/${n}.svg`", "`/system-assets/assets/flags/${n}.svg`");
+replaceEach("toLocaleTimeString([],{",'toLocaleTimeString([],{hourCycle:"h23",', 3);
+replaceEach("toLocaleString()", 'toLocaleString([],{hourCycle:"h23"})', 3);
 const nodeView = readFileSync(new URL("glass-node-view.mjs", import.meta.url), "utf8");
 const networkSummary = readFileSync(new URL("glass-network-summary.mjs", import.meta.url), "utf8")
   .replace(/^export function /gm, "function ");

@@ -86,3 +86,30 @@ test("list columns show the same selected probe and one-hour window as the card"
   assert.doesNotMatch(out, /"CT"|"CM"/);
   await act(() => tree.unmount());
 });
+
+test("list headers sort by value, keep offline nodes last, and remember the choice", async () => {
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) };
+  const fleet = [
+    { uuid: "b", name: "beta", online: true, cpu: 10 },
+    { uuid: "a", name: "alpha", online: true, cpu: 70 },
+    { uuid: "z", name: "zulu", online: false, cpu: 99 },
+  ];
+  const { glassNodeTable } = homepage(storage, { useGlassNodePing: () => ({ tasks: [] }) });
+  let tree;
+  await act(() => { tree = create(jsx(glassNodeTable, { nodes: fleet, settings: {}, pingEnabled: false })); });
+  const names = () => tree.root.findAllByType("a").map(link => link.props.href.split("/").pop());
+  const sortButton = label => tree.root.findAll(node => node.type === "button" && node.props.title === `Sort by ${label}`)[0];
+  assert.deepEqual(names(), ["b", "a", "z"], "configured order until a header is chosen");
+  await act(() => sortButton("CPU").props.onClick());
+  assert.deepEqual(names(), ["a", "b", "z"], "highest CPU first, offline last");
+  await act(() => sortButton("CPU").props.onClick());
+  assert.deepEqual(names(), ["b", "a", "z"]);
+  assert.equal(JSON.parse(saved.get("komari-glass-node-sort")).direction, "asc");
+  await act(() => sortButton("Node").props.onClick());
+  assert.deepEqual(names(), ["a", "b", "z"]);
+  await act(() => tree.unmount());
+  await act(() => { tree = create(jsx(glassNodeTable, { nodes: fleet, settings: {}, pingEnabled: false })); });
+  assert.deepEqual(names(), ["a", "b", "z"], "sort survives reopening");
+  await act(() => tree.unmount());
+});
