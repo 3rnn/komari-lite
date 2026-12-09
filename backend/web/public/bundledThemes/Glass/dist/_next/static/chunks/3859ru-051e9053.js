@@ -288,9 +288,24 @@ function rW() {
 }
 
 const glassSortStorageKey = "komari-glass-node-sort";
+const glassMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function glassNextTrafficReset(resetDay, now = Date.now()) {
+  const day = Math.trunc(Number(resetDay));
+  if (!(day >= 1 && day <= 31)) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "numeric", day: "numeric" })
+    .formatToParts(new Date(now)).map(part => [part.type, Number(part.value)]));
+  const resetIn = (year, month) => Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  let [year, month] = [parts.year, parts.month];
+  if (parts.day >= resetIn(year, month)) [year, month] = month === 12 ? [year + 1, 1] : [year, month + 1];
+  const target = resetIn(year, month);
+  const days = Math.round((Date.UTC(year, month - 1, target) - Date.UTC(parts.year, parts.month - 1, parts.day)) / 86400000);
+  return { label: `${glassMonthNames[month - 1]} ${target}`, days };
+}
 
 function glassNodeSortValue(node, key, latencies) {
   if (key === "name") return node.name.toLowerCase();
+  if (key === "reset") return glassNextTrafficReset(node.traffic_reset_day)?.days ?? null;
   if (!node.online) return null;
   const ratio = (used, total) => total > 0 && Number.isFinite(used) ? used / total : null;
   if (key === "uptime") return Number.isFinite(node.uptime) ? node.uptime : null;
@@ -335,12 +350,13 @@ function glassNodeTable({ nodes, settings, pingEnabled, goInstance }) {
   const columns = [
     ["Node", "", "name"], ["Uptime", "node-cell-secondary", "uptime"], ["CPU", "node-cell-metric", "cpu"],
     ["Memory", "node-cell-metric", "memory"], ["Disk", "node-cell-metric", "disk"],
-    ["Traffic", "node-cell-traffic", "traffic"],
+    ["Traffic", "node-cell-traffic", "traffic"], ["Reset", "node-cell-reset node-cell-secondary", "reset"],
     ...(pingEnabled ? [["Latency · 1h avg", "node-cell-latency", "latency"], ["Loss · 1h", "", null]] : []),
   ];
   function selectSort(key) {
-    const next = sort?.key !== key ? { key, direction: key === "name" ? "asc" : "desc" }
-      : sort.direction === (key === "name" ? "asc" : "desc") ? { key, direction: key === "name" ? "desc" : "asc" } : null;
+    const first = key === "name" || key === "reset" ? "asc" : "desc";
+    const next = sort?.key !== key ? { key, direction: first }
+      : sort.direction === first ? { key, direction: first === "asc" ? "desc" : "asc" } : null;
     setSort(next);
     try {
       if (next) localStorage.setItem(glassSortStorageKey, JSON.stringify(next));
@@ -395,6 +411,7 @@ function GlassNodeRow({ node, settings, pingEnabled, goInstance, reportLatency }
   const hasTraffic = (node.online || node.updated_at_live) && Number.isFinite(traffic) && traffic >= 0;
   const hasQuota = node.traffic_limit > 0;
   const trafficPercent = hasTraffic && hasQuota ? eA(eS(traffic, node.traffic_limit)) : null;
+  const reset = glassNextTrafficReset(node.traffic_reset_day);
   const trafficDetails = hasTraffic ? `${eO(traffic)} / ${hasQuota ? eO(node.traffic_limit) : "∞"}` : undefined;
   const probeValues = (valueKey) => tasks.length ? tasks.map(task => L.jsxs("span", {
     className: "node-probe-value", children: [
@@ -433,6 +450,12 @@ function GlassNodeRow({ node, settings, pingEnabled, goInstance, reportLatency }
           : meter(trafficPercent),
       ] }),
     }),
+    L.jsx("td", { className: "node-cell-reset node-cell-secondary",
+      title: reset ? `Traffic resets on day ${node.traffic_reset_day} of each month` : undefined,
+      children: reset ? L.jsxs("span", { className: "node-reset-value", children: [
+        L.jsx("span", { children: reset.label }),
+        L.jsx("span", { className: "node-reset-in", children: reset.days === 1 ? "tomorrow" : `in ${reset.days}d` }),
+      ] }) : "—" }),
     ...(pingEnabled ? [
       L.jsx("td", { className: "node-probes", children: probeValues("latencyDisplay") }),
       L.jsx("td", { className: "node-probes", children: probeValues("lossDisplay") }),
