@@ -5,7 +5,7 @@ import { currencyForDisplay } from "@/lib/currency";
 const PriceTags = ({
   price = 0,
   billing_cycle = 30,
-  currency = "￥",
+  currency = "¥",
   expired_at,
   tags = "",
   ip4 = "",
@@ -202,7 +202,7 @@ const CustomTags = ({ tags }: { tags?: string }) => {
     <>
       {tagList.map((tag, index) => {
         const { text, color } = parseTagWithColor(tag);
-        const badgeColor = color || colors[index % colors.length];
+        const badgeColor = color || "gray";
 
         return (
           <Badge

@@ -67,7 +67,7 @@ These are external contracts. Change them only when the user asks, and say so in
   The Glass public theme is a prebuilt bundle in `backend/web/public/bundledThemes/Glass`, patched by `frontend/script/*glass*.mjs`.
 - The panel needs `CGO_ENABLED=1` for SQLite. This Windows workstation has no Go or Node toolchain.
   Run checks in CI or on a Linux host with Go 1.27+ and Node 24+.
-- First-party text is English. `README.zh-CN.md` and the Simplified Chinese Glass strings are the exceptions.
+- All text is English, including the public Glass dashboard; `scripts/guardrails.sh` counts CJK lines.
 - Secrets, tokens, hostnames, IPs, and SSH details of real deployments never go into this public repo.
 
 ## Checks

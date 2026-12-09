@@ -158,7 +158,7 @@ export default function RemainingValueCalculator({
       </Button>
       {expanded ? (
         <Flex direction="column" gap="3" className="mt-3 rounded-md border border-[var(--gray-a5)] bg-[var(--gray-a2)] p-3">
-          <Text as="div" size="1" weight="bold" className="uppercase tracking-wide text-muted-foreground">
+          <Text as="div" size="1" weight="bold" className="text-muted-foreground">
             {t("admin.nodeTable.remainingValueCalculator", "Remaining Value Calculator")}
           </Text>
 

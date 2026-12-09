@@ -9,6 +9,11 @@ import { fileURLToPath } from "node:url";
 const knownVersions = [
   new Map([
     ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
+    ["dist/index.html", "9596817720fd843eba992f28c962898dedd236a9c14c62e8b4453006f860a234"],
+    ["dist/_next/static/chunks/3859ru-987bd805.js", "987bd8050aecfba68f4284f8d96fd72d3da9f76db966fa063ee02ed72f09fd9e"],
+  ]),
+  new Map([
+    ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
     ["dist/index.html", "8e380ce26e4d4f8e043a6f9c5c66e72b7f6e6b8df34bd7bab29733ae44461775"],
     ["dist/_next/static/chunks/3859ru-987bd805.js", "987bd8050aecfba68f4284f8d96fd72d3da9f76db966fa063ee02ed72f09fd9e"],
   ]),
@@ -153,6 +158,7 @@ const knownVersions = [
   ]),
 ];
 const knownVisualStyles = new Map([
+  ["glass-visual-89c7e583.css", "89c7e583d328c74e3e12f98edb2a6ac1e95ad395aaf9166b9f5f222c2eb0a6f0"],
   ["glass-visual-9afe8704.css", "9afe8704dc4fd395e66585a6c5b4dd68e6c97473b5b9de7194362cfcbe6efc00"],
   ["glass-visual-053cf0c5.css", "053cf0c54fa9eb0f6c23450cb19c53aebd5ec2cb065532e97799f7e0f28d8003"],
   ["glass-visual-ddb19e8e.css", "ddb19e8e33ed360c352d0b4a0d3141fa1f32c4ae4fd02be99ae9ded3e9377825"],

@@ -14,3 +14,8 @@ test("billing prices do not expose floating point noise", () => {
   assert.match(source, /price\.toFixed\(2\)/);
   assert.match(source, /\$\{displayPrice\}/);
 });
+
+test("tags without an explicit color are neutral, never a rotating alarm color", () => {
+  assert.match(source, /const badgeColor = color \|\| "gray";/);
+  assert.doesNotMatch(source, /colors\[index % colors\.length\]/);
+});

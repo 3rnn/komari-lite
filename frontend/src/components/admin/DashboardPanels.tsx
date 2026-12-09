@@ -395,13 +395,13 @@ export function LatencyPanel({
       <div className="grid min-h-[78px] grid-cols-1 items-center gap-3 md:grid-cols-[17rem_minmax(0,1fr)]">
         <div className="grid grid-cols-3 divide-x">
           {[
-            [charts ? `${charts.latency.average.toFixed(0)} ms` : "-", t("admin_dashboard.average_latency"), "text-foreground"],
+            [warningCount, t("admin_dashboard.above_threshold"), warningCount > 0 ? "text-[var(--orange-11)]" : "text-foreground"],
             [charts?.latency.targets ?? "-", t("admin_dashboard.monitor_targets"), "text-[var(--accent-11)]"],
-            [warningCount, t("admin_dashboard.packet_loss_alerts"), "text-[var(--orange-11)]"],
+            [charts?.latency.ranking[0] ? `${charts.latency.ranking[0].average.toFixed(0)} ms` : "-", charts?.latency.ranking[0] ? t("admin_dashboard.slowest_node", { name: charts.latency.ranking[0].name }) : t("admin_dashboard.slowest_node_empty"), "text-foreground"],
           ].map(([value, label, color], index) => (
             <div key={String(label)} className={index === 0 ? "pr-3" : "px-3"}>
               <div className={`text-xl font-semibold leading-none km-metric-value ${color}`}>{value}</div>
-              <div className="mt-1.5 text-[11px] text-muted-foreground">{label}</div>
+              <div className="mt-1.5 truncate text-[11px] text-muted-foreground" title={String(label)}>{label}</div>
             </div>
           ))}
         </div>

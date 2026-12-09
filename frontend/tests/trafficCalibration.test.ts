@@ -6,14 +6,18 @@ import { AVAILABLE_LOCALES } from "./localeFixtures.ts";
 
 const source = readFileSync(path.resolve("src/pages/admin/index.tsx"), "utf8");
 
-test("traffic calibration action sits between billing and delete", () => {
-  const billing = source.indexOf("<BillingButton node={node} />");
-  const calibration = source.indexOf("<TrafficCalibrationButton node={node} />");
-  const deletion = source.indexOf("<DeleteButton node={node} />");
+test("rows show Edit and a More menu; calibration sits between billing and a separated delete", () => {
+  const actions = source.slice(source.indexOf("const ActionButtons"), source.indexOf("function TrafficCalibrationButton"));
+  assert.equal((actions.match(/<IconButton/g) ?? []).length, 2, "only Edit and More are row buttons");
+  const billing = actions.indexOf('setActive("billing")');
+  const calibration = actions.indexOf('setActive("calibration")');
+  const separator = actions.indexOf("<DropdownMenu.Separator />");
+  const deletion = actions.indexOf('<DropdownMenu.Item color="red" onSelect={() => setActive("delete")}>');
   assert.ok(billing >= 0);
   assert.ok(calibration > billing);
-  assert.ok(deletion > calibration);
-  assert.match(source, /<TrafficCalibrationButton node=\{node\} \/>/);
+  assert.ok(separator > calibration);
+  assert.ok(deletion > separator, "delete is last, after a separator");
+  assert.match(actions, /<TrafficCalibrationButton \{\.\.\.dialog\("calibration"\)\} \/>/);
 });
 
 test("calibration dialog keeps form state independent from node polling", () => {
@@ -25,7 +29,7 @@ test("calibration dialog keeps form state independent from node polling", () => 
   assert.match(calibrationSource, /const prepareCalibration = async \(\) =>/);
   assert.match(calibrationSource, /signal: controller\.signal/);
   assert.match(calibrationSource, /setOpen\(true\)/);
-  assert.match(calibrationSource, /if \(nextOpen\) void prepareCalibration\(\)/);
+  assert.match(calibrationSource, /onOpenAutoFocus=\{\(\) => void prepareCalibration\(\)\}/);
   assert.match(source, /target_up: up/);
   assert.match(source, /target_down: down/);
   assert.match(source, /grid grid-cols-1 gap-3 sm:grid-cols-2/);

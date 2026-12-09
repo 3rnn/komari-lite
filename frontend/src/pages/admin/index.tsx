@@ -22,6 +22,7 @@ import {
   TextArea,
   SegmentedControl,
   Callout,
+  DropdownMenu,
 } from "@radix-ui/themes";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -32,6 +33,7 @@ import {
   CornerRightUp,
   Download,
   Gauge,
+  MoreHorizontal,
   GripVertical,
   Pencil,
   Plus,
@@ -132,8 +134,19 @@ const NodeDetailsPage = () => {
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
 // Pin both installers and Agent binaries to the matching published Release.
-const agentReleaseVersion = "1.0.65";
+const agentReleaseVersion = "1.0.66";
 const agentReleaseSource = `https://github.com/3rnn/komari-lite/releases/download/v${agentReleaseVersion}`;
+
+function agentIsBehind(version: string | null | undefined, release = agentReleaseVersion): boolean {
+  const parse = (value: string) => value.match(/^v?(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+  const current = parse(publicVersion(version));
+  const target = parse(release);
+  if (!current || !target) return false;
+  for (let index = 0; index < 3; index += 1) {
+    if (current[index] !== target[index]) return current[index] < target[index];
+  }
+  return false;
+}
 
 const Layout = () => {
   const { t } = useTranslation();
@@ -618,7 +631,13 @@ const SortableRow = React.memo(({
       </TableCell>
       <TableCell className="align-middle" data-label={t("admin.nodeTable.agent", "Agent")}>
         <div className="admin-node-agent-cell flex min-w-0 flex-col items-center justify-center gap-0.5 text-center leading-none">
-          <span className="block max-w-full truncate text-sm leading-5 text-muted-foreground" title={publicVersion(node.version) || "--"}>
+          <span
+            className="admin-agent-version block max-w-full truncate text-sm leading-5 text-muted-foreground"
+            data-outdated={agentIsBehind(node.version) ? "true" : undefined}
+            title={agentIsBehind(node.version)
+              ? t("admin.nodeTable.agentBehind", { version: agentReleaseVersion, defaultValue: "Older than panel {{version}}" })
+              : publicVersion(node.version) || "--"}
+          >
             {publicVersion(node.version) || "--"}
           </span>
           {deploymentStatusLabel ? (
@@ -890,22 +909,65 @@ function formatTrafficCycleRange(snapshot: TrafficCalibrationSnapshot, language:
   return `${formatter.format(new Date(snapshot.cycle_start))}-${formatter.format(new Date(snapshot.cycle_end))}`;
 }
 
+type NodeActionKey = "edit" | "install" | "token" | "billing" | "calibration" | "delete";
+type NodeActionDialogProps = {
+  node: NodeDetail;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
 const ActionButtons = ({ node, settings }: { node: NodeDetail, settings: any }) => {
+  const { t } = useTranslation();
+  const [active, setActive] = useState<NodeActionKey | null>(null);
+  const dialog = (key: NodeActionKey) => ({
+    node,
+    open: active === key,
+    onOpenChange: (next: boolean) => setActive(next ? key : null),
+  });
+  const editLabel = t("admin.nodeEdit.editInfo", "Edit information");
+  const moreLabel = t("admin.nodeTable.moreActions", "More actions");
   return (
-    <div className="flex h-10 items-center justify-start gap-1.5 max-md:h-auto max-md:flex-wrap admin-node-actions max-md:w-full">
-      <RotateTokenButton node={node} />
-      <GenerateCommandButton node={node} settings={settings} />
-      <EditButton node={node} />
-      <BillingButton node={node} />
-      <TrafficCalibrationButton node={node} />
-      <DeleteButton node={node} />
+    <div className="flex h-10 items-center justify-start gap-1.5 max-md:h-auto admin-node-actions">
+      <IconButton variant="ghost" title={editLabel} aria-label={editLabel} onClick={() => setActive("edit")}>
+        <Pencil size="18" />
+      </IconButton>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger>
+          <IconButton variant="ghost" title={moreLabel} aria-label={moreLabel}>
+            <MoreHorizontal size="18" />
+          </IconButton>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end">
+          <DropdownMenu.Item onSelect={() => setActive("install")}>
+            <Download size="16" /> {t("admin.nodeTable.installCommand")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => setActive("billing")}>
+            <CircleDollarSign size="16" /> {t("admin.nodeTable.billing", "Billing")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => setActive("calibration")}>
+            <Gauge size="16" /> {t("admin.nodeTable.trafficCalibration.title")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => setActive("token")}>
+            <RotateCw size="16" /> {t("admin.nodeTable.rotateToken", "Reset token")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item color="red" onSelect={() => setActive("delete")}>
+            <Trash2Icon size="16" /> {t("delete")}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+      <EditButton {...dialog("edit")} />
+      <GenerateCommandButton {...dialog("install")} settings={settings} />
+      <BillingButton {...dialog("billing")} />
+      <TrafficCalibrationButton {...dialog("calibration")} />
+      <RotateTokenButton {...dialog("token")} />
+      <DeleteButton {...dialog("delete")} />
     </div>
   );
 };
 
-function TrafficCalibrationButton({ node }: { node: NodeDetail }) {
+function TrafficCalibrationButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
   const { t, i18n } = useTranslation();
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [available, setAvailable] = useState(true);
@@ -1006,23 +1068,12 @@ function TrafficCalibrationButton({ node }: { node: NodeDetail }) {
     : [];
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (nextOpen) void prepareCalibration();
-        else setOpen(false);
-      }}
-    >
-      <Dialog.Trigger>
-        <IconButton
-          variant="ghost"
-          disabled={loading}
-          title={t("admin.nodeTable.trafficCalibration.title")}
-        >
-          <Gauge size="18" className={loading ? "animate-pulse" : undefined} />
-        </IconButton>
-      </Dialog.Trigger>
-      <AppDialogContent maxWidth="720px" className="max-h-[88vh] overflow-y-auto">
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <AppDialogContent
+        maxWidth="720px"
+        className="max-h-[88vh] overflow-y-auto"
+        onOpenAutoFocus={() => void prepareCalibration()}
+      >
         <Dialog.Title>{t("admin.nodeTable.trafficCalibration.title")}</Dialog.Title>
         <Dialog.Description>
           <Trans
@@ -1140,10 +1191,9 @@ function TrafficCalibrationButton({ node }: { node: NodeDetail }) {
   );
 }
 
-function RotateTokenButton({ node }: { node: NodeDetail }) {
+function RotateTokenButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
   const { t } = useTranslation();
   const { refresh } = useNodeDetails();
-  const [open, setOpen] = React.useState(false);
   const [twoFactorCode, setTwoFactorCode] = React.useState("");
   const [error, setError] = React.useState("");
   const [rotating, setRotating] = React.useState(false);
@@ -1187,16 +1237,6 @@ function RotateTokenButton({ node }: { node: NodeDetail }) {
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <IconButton
-        type="button"
-        size="2"
-        variant="ghost"
-        title={t("admin.nodeTable.rotateToken", "Reset token")}
-        aria-label={t("admin.nodeTable.rotateToken", "Reset token")}
-        onClick={() => setOpen(true)}
-      >
-        <RotateCw size={18} />
-      </IconButton>
       <AppDialogContent maxWidth="440px">
         <Dialog.Title>
           {t("admin.nodeTable.rotateToken", "Reset token")}
@@ -1252,10 +1292,9 @@ function RotateTokenButton({ node }: { node: NodeDetail }) {
 }
 
 export default NodeDetailsPage;
-function DeleteButton({ node }: { node: NodeDetail }) {
+function DeleteButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
   const { t } = useTranslation();
   const { refresh } = useNodeDetails();
-  const [open, setOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const handleDelete = async () => {
     try {
@@ -1274,11 +1313,6 @@ function DeleteButton({ node }: { node: NodeDetail }) {
   };
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger>
-        <IconButton variant="ghost" color="red" title={t("delete")}>
-          <Trash2Icon size="18" />
-        </IconButton>
-      </Dialog.Trigger>
       <AppDialogContent className="admin-install-dialog">
         <Dialog.Title>{t("delete")}</Dialog.Title>
         <Dialog.Description>
@@ -1358,7 +1392,7 @@ type DeploymentDeliveryState = {
   finished_at?: string;
 };
 
-function GenerateCommandButton({ node, settings }: { node: NodeDetail, settings: any }) {
+function GenerateCommandButton({ node, settings, open, onOpenChange: setOpen }: NodeActionDialogProps & { settings: any }) {
   const { t } = useTranslation();
   const { refresh } = useNodeDetails();
   const isMobile = useIsMobile();
@@ -1396,7 +1430,6 @@ function GenerateCommandButton({ node, settings }: { node: NodeDetail, settings:
   const [enableMonthRotate, setEnableMonthRotate] = React.useState(
     initialResetDay !== "",
   );
-  const [open, setOpen] = React.useState(false);
   const [loadingProfile, setLoadingProfile] = React.useState(false);
   const [profileAction, setProfileAction] = React.useState<"dispatch" | "copy" | null>(null);
   const [deliveryState, setDeliveryState] = React.useState<DeploymentDeliveryState>();
@@ -1741,11 +1774,6 @@ function GenerateCommandButton({ node, settings }: { node: NodeDetail, settings:
   })();
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger>
-        <IconButton variant="ghost" title={t("admin.nodeTable.installCommand")}>
-          <Download size="18" />
-        </IconButton>
-      </Dialog.Trigger>
       <AppDialogContent>
         <Dialog.Title>
           {t("admin.nodeTable.installCommand", "Install command")}
@@ -2166,9 +2194,8 @@ function GenerateCommandButton({ node, settings }: { node: NodeDetail, settings:
   );
 }
 
-function EditButton({ node }: { node: NodeDetail }) {
+function EditButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
   const { t, i18n } = useTranslation();
-  const [open, setOpen] = useState(false);
   const { refresh } = useNodeDetails();
   const nameRef = React.useRef<HTMLInputElement>(null);
   const groupRef = React.useRef<HTMLInputElement>(null);
@@ -2280,14 +2307,6 @@ function EditButton({ node }: { node: NodeDetail }) {
   };
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger>
-        <IconButton
-          variant="ghost"
-          title={t("admin.nodeEdit.editInfo", "Edit information")}
-        >
-          <Pencil size="18" />
-        </IconButton>
-      </Dialog.Trigger>
       <AppDialogContent>
         <Dialog.Title>{t("admin.nodeEdit.editInfo", "Edit information")}</Dialog.Title>
         <div className="flex flex-col gap-4">
@@ -2705,10 +2724,9 @@ function DetailView({ node, online }: { node: NodeDetail; online: boolean }) {
   );
 }
 
-function BillingButton({ node }: { node: NodeDetail }) {
+function BillingButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
   const { t } = useTranslation();
   const { refresh } = useNodeDetails();
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [billingCycle, setBillingCycle] = React.useState<string>(
     node.billing_cycle.toString()
@@ -2767,28 +2785,17 @@ function BillingButton({ node }: { node: NodeDetail }) {
     }
   };
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setPriceInput(node.price.toString());
-      setBillingCycle(node.billing_cycle.toString());
-      setExpiredAtInput(node.expired_at ? timestampToDateInput(node.expired_at) : "0001-01-01");
-      setCurrency(currencyForDisplay(node.currency || "$"));
-      setAutoRenewal(node.auto_renewal || false);
-    }
-    setOpen(nextOpen);
+  const loadSavedBilling = () => {
+    setPriceInput(node.price.toString());
+    setBillingCycle(node.billing_cycle.toString());
+    setExpiredAtInput(node.expired_at ? timestampToDateInput(node.expired_at) : "0001-01-01");
+    setCurrency(currencyForDisplay(node.currency || "$"));
+    setAutoRenewal(node.auto_renewal || false);
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger>
-        <IconButton
-          variant="ghost"
-          title={t("admin.nodeTable.billing", "Billing")}
-        >
-          <CircleDollarSign size="18" />
-        </IconButton>
-      </Dialog.Trigger>
-      <AppDialogContent>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <AppDialogContent onOpenAutoFocus={loadSavedBilling}>
         <Dialog.Title>{t("admin.nodeTable.billing", "Billing")}</Dialog.Title>
         <form onSubmit={handleSave}>
           <Flex direction="column" gap="2">

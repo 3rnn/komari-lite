@@ -60,9 +60,29 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Rebuild Glass from its patch sources
+        run: node script/patch-glass-ping.mjs
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Bundled Glass matches its patch sources
+        if: always()
+        working-directory: .
+        run: |
+          changed="$(git ls-files --others --modified --exclude-standard -- backend/web/public/bundledThemes/Glass)"
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            mkdir -p "$RUNNER_TEMP/glass-dist"
+            echo "$changed" | xargs -I{} cp --parents {} "$RUNNER_TEMP/glass-dist/"
+            echo "::error::Bundled Glass is stale. Commit the glass-dist artifact and delete the superseded chunk and stylesheet."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: glass-dist
+          path: ${{ runner.temp }}/glass-dist
+          if-no-files-found: ignore
       - name: Embedded admin UI matches source
         working-directory: .
         run: |

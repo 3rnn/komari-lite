@@ -106,9 +106,9 @@ function rH() {
       L.jsxs("div", { children: [L.jsx("dt", { children: label }), L.jsx("dd", { children: value })] }, label)),
     }) : null,
     settings.showStatsBar && settings.showAssets ? L.jsxs("p", { className: "glass-overview-assets", children: [
-      L.jsx("span", { children: `Active assets ${ex(overview.totalValue, overview.currency)}` }),
-      L.jsx("span", { children: `Remaining ${ex(overview.remainingValue, overview.currency)}` }),
-      L.jsx("span", { children: `${overview.paidCount} billed` }),
+      L.jsx("span", { children: `Fleet value ${ex(overview.totalValue, overview.currency)}` }),
+      L.jsx("span", { children: `Remaining value ${ex(overview.remainingValue, overview.currency)}` }),
+      L.jsx("span", { children: `${overview.paidCount} billed ${overview.paidCount === 1 ? "node" : "nodes"}` }),
     ] }) : null,
     settings.showStatsBar && settings.showSpeed ? L.jsx(GlassNetworkPanels, { nodes, feedLive, overview, history: throughputHistory }) : null,
   ] });
@@ -163,11 +163,11 @@ function GlassNetworkPanels({ nodes, feedLive, overview, history }) {
       }),
     ] }),
     L.jsxs("section", { className: "glass-instrument glass-ranking", "aria-labelledby": "glass-ranking-title", children: [
-      L.jsx("h2", { id: "glass-ranking-title", children: "Top throughput" }),
+      L.jsx("h2", { id: "glass-ranking-title", children: "Throughput by node" }),
       ranked.length ? L.jsx("ol", {
-        className: "overview-network-ranking", tabIndex: 0, "aria-label": "Live throughput ranking, upload plus download",
-        children: ranked.map((node, index) => L.jsxs("li", {
-          className: "overview-network-rank-row", title: `${index + 1}. ${node.name}: ${ej(node.speed)}`,
+        className: "overview-network-ranking", tabIndex: 0, "aria-label": "Live throughput by node, upload plus download",
+        children: ranked.toSorted((a, b) => a.name.localeCompare(b.name) || (a.uuid < b.uuid ? -1 : 1)).map(node => L.jsxs("li", {
+          className: "overview-network-rank-row", title: `${node.name}: ${ej(node.speed)}`,
           children: [
             L.jsx("span", { className: "overview-network-host", children: node.name }),
             L.jsx("span", { className: "node-meter", "aria-hidden": true, children:
