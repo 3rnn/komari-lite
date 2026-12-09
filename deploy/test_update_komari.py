@@ -133,16 +133,20 @@ class UpdateKomariScriptTests(unittest.TestCase):
         controller.write_text(
             "#!/usr/bin/env python3\n"
             "import argparse, hashlib, json, os, pathlib, shutil, sqlite3\n"
-            "def preflight(_):\n"
+            "def record(action, systemctl):\n"
+            " with open(os.environ['UPDATE_FIXTURE_CONTROLLER_LOG'], 'a') as log: log.write(action + ' ' + str(systemctl) + '\\n')\n"
+            "def preflight(a):\n"
+            " record('preflight', a.systemctl)\n"
             " if os.environ.get('UPDATE_FIXTURE_FAIL_PREFLIGHT'): raise RuntimeError('fixture preflight rejection')\n"
             "def main():\n"
-            " p=argparse.ArgumentParser(); p.add_argument('action'); p.add_argument('--root'); p.add_argument('--state-dir'); p.add_argument('--service'); p.add_argument('--binary'); p.add_argument('--sha256'); p.add_argument('--expected-version'); p.add_argument('--theme-bundle'); p.add_argument('--theme-sha256'); a=p.parse_args()\n"
+            " p=argparse.ArgumentParser(); p.add_argument('action'); p.add_argument('--root'); p.add_argument('--state-dir'); p.add_argument('--service'); p.add_argument('--systemctl'); p.add_argument('--binary'); p.add_argument('--sha256'); p.add_argument('--expected-version'); p.add_argument('--theme-bundle'); p.add_argument('--theme-sha256'); a=p.parse_args()\n"
             " root=pathlib.Path(a.root); state=pathlib.Path(a.state_dir)\n"
             " if a.action == 'gate':\n"
             "  j=state/'journal.json'\n"
             "  if j.exists() and json.loads(j.read_text()).get('phase') not in ('committed','rolled_back'): raise SystemExit('unfinished upgrade')\n"
             "  return\n"
             " if a.action != 'upgrade': raise SystemExit(2)\n"
+            " record('upgrade', a.systemctl)\n"
             " if os.environ.get('UPDATE_FIXTURE_FAIL_CONTROLLER'): raise SystemExit('controller rejected upgrade')\n"
             " if os.environ.get('UPDATE_FIXTURE_INTERRUPT_CONTROLLER'):\n"
             "  (state/'journal.json').write_text(json.dumps({'phase':'starting','target':a.expected_version})); raise SystemExit('interrupted transaction')\n"
@@ -174,6 +178,7 @@ class UpdateKomariScriptTests(unittest.TestCase):
             "KOMARI_SAFE_UPGRADE_SHA256_ALLOWLIST": controller_hash,
             "UPDATE_FIXTURE_RELEASE": str(self.release),
             "UPDATE_FIXTURE_SYSTEMCTL_LOG": str(self.base / "systemctl.log"),
+            "UPDATE_FIXTURE_CONTROLLER_LOG": str(self.base / "controller.log"),
         }
 
     def _run(self, *args, env=None):
@@ -210,6 +215,8 @@ class UpdateKomariScriptTests(unittest.TestCase):
         self.assertEqual(controller.read_bytes(), controller_before)
         self.assertFalse((self.state / "journal.json").exists())
         self.assertFalse((self.base / "systemctl.log").exists())
+        self.assertEqual((self.base / "controller.log").read_text().splitlines(),
+                         [f"preflight {self.bin / 'systemctl'}"])
 
     def test_versioned_preflight_failure_is_reported_without_mutation(self):
         releases = self.root / "releases" / "1.0.19"
@@ -245,6 +252,9 @@ class UpdateKomariScriptTests(unittest.TestCase):
         self.assertEqual(json.loads((self.state / "journal.json").read_text())["phase"], "committed")
         self._assert_db_preserved("komari.db")
         self._assert_db_preserved("metrics.db")
+        systemctl = self.bin / "systemctl"
+        self.assertEqual((self.base / "controller.log").read_text().splitlines(),
+                         [f"preflight {systemctl}", f"upgrade {systemctl}"])
         again = self._run("v1.0.26")
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertIn("already installed", again.stdout)
