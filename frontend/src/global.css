@@ -1702,6 +1702,7 @@ html[data-reduce-motion="true"] .rt-BaseDialogContent {
 }
 
 .km-kicker {
+  font-family: var(--km-metric-font);
   color: var(--km-muted);
   font-size: 0.8125rem;
   font-weight: 500;
