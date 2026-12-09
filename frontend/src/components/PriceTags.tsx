@@ -54,34 +54,31 @@ const PriceTags = ({
           tone: expirationDays <= 7 ? "danger" : expirationDays <= 15 ? "warning" : "normal",
         };
 
-  return (
-    <Flex direction="column" gap="1" className="admin-billing" {...props}>
-      {price != 0 && (
-        <span className="admin-billing-line">
-          <span className="admin-billing-price">
-            {price == -1 ? t("common.free") : `${currencyForDisplay(currency)}${displayPrice}`}
-          </span>
-          <span className="admin-billing-cycle">/ {cycle}</span>
-          <span className="admin-billing-expiry" data-tone={expiry.tone}>{expiry.text}</span>
-        </span>
-      )}
-      <CustomTags tags={tags} />
-    </Flex>
-  );
-};
-
-const CustomTags = ({ tags }: { tags?: string }) => {
-  const tagList = (tags ?? "")
+  const tagList = tags
     .split(";")
     .map((tag) => tag.replace(/<\w+>$/, "").trim())
     .filter(Boolean);
-  if (tagList.length === 0) return null;
+  const tagText = tagList.join(" · ");
+
   return (
-    <span className="admin-billing-tags">
-      {tagList.map((tag, index) => (
-        <span key={index} className="admin-billing-tag" title={tag}>{tag}</span>
-      ))}
-    </span>
+    <Flex direction="column" className="admin-billing" {...props}>
+      <span className="admin-billing-line">
+        {price != 0 ? (
+          <>
+            <span className="admin-billing-price">
+              {price == -1 ? t("common.free") : `${currencyForDisplay(currency)}${displayPrice}`}
+            </span>
+            <span className="admin-billing-cycle">/ {cycle}</span>
+          </>
+        ) : (
+          <span className="admin-billing-cycle">--</span>
+        )}
+      </span>
+      <span className="admin-billing-line admin-billing-meta">
+        {price != 0 ? <span className="admin-billing-expiry" data-tone={expiry.tone}>{expiry.text}</span> : null}
+        {tagText ? <span className="admin-billing-tags" title={tagText}>{tagText}</span> : null}
+      </span>
+    </Flex>
   );
 };
 

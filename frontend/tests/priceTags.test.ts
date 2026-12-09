@@ -21,5 +21,6 @@ test("billing reads as text: color only marks an expiry within 15 days", () => {
   assert.match(source, /expirationDays <= 7 \? "danger" : expirationDays <= 15 \? "warning" : "normal"/);
   assert.match(css, /\.admin-billing-expiry\[data-tone="warning"\] \{[\s\S]*color: var\(--amber-11\)/);
   assert.match(css, /\.admin-billing-expiry\[data-tone="danger"\] \{[\s\S]*color: var\(--red-11\)/);
-  assert.match(css, /\.admin-billing-tag \{[\s\S]*border: 1px solid var\(--gray-a6\)/);
+  assert.match(source, /className="admin-billing-line admin-billing-meta"/, "expiry and tags share the second line");
+  assert.match(css, /\.admin-billing-tags \{[\s\S]*?text-overflow: ellipsis/);
 });

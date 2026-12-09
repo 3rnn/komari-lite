@@ -33,9 +33,9 @@ test("admin node status uses one guarded compact poll", () => {
 test("admin node table keeps persisted ordering and prioritizes identity and billing", () => {
   assert.match(pageSource, /\/api\/admin\/client\/order/);
   assert.doesNotMatch(pageSource, /ResourceStatus|TrafficQuota|ResourceUsage/);
-  assert.match(pageSource, /t\("common\.group", "Group"\)/);
-  assert.match(pageSource, /t\("common\.remark", "Remark"\)/);
-  assert.match(pageSource, /w-\[160px\].*admin\.nodeTable\.billing/);
+  assert.match(pageSource, /className="admin-node-group"/);
+  assert.match(pageSource, /className="admin-node-remark"/);
+  assert.match(pageSource, /w-\[232px\].*admin\.nodeTable\.billing/);
   assert.match(pageSource, /nodeTable\.agent[\s\S]*publicVersion\(node\.version\)/);
   assert.match(pageSource, /admin-node-country-flag/);
   assert.match(pageSource, /reorderEnabled=\{!searchTerm\.trim\(\) && statusFilter === "all" && !routeNode && !routeAlert\}/);
@@ -111,7 +111,7 @@ test("admin node toolbar aligns status left and search actions right", () => {
   assert.match(pageSource, /networkAddresses\.length > 0 \? networkAddresses\.map/);
   assert.match(pageSource, /className="admin-address-value">\{address\}/);
   assert.doesNotMatch(pageSource, /compactIPv6/);
-  assert.match(pageSource, /flex min-w-0 flex-col justify-center text-sm leading-\[1\.125rem\] text-muted-foreground/);
+  assert.match(pageSource, /<div className="admin-node-network">/);
   assert.match(statusSummarySource, /bg-\[var\(--color-panel-solid\)\]/);
   assert.doesNotMatch(pageSource, /md:inline-flex md:w-fit/);
 });
@@ -185,14 +185,13 @@ test("desktop node table keeps readable name and network columns while resizing"
   );
   assert.match(pageSource, /TableCell className="w-\[44px\] px-2 align-middle"/);
   assert.match(pageSource, /TableHead className="w-\[44px\]"/);
-  assert.match(pageSource, /TableHead className="w-\[170px\]"/);
-  assert.equal(pageSource.match(/TableHead className="w-\[170px\]"/g)?.length, 2);
-  assert.match(pageSource, /TableHead className="w-\[72px\] text-center"/);
-  assert.equal(pageSource.match(/TableHead className="w-\[72px\]/g)?.length, 3);
-  assert.match(pageSource, /TableHead className="w-\[224px\]"/);
-  assert.match(pageSource, /TableHead className="w-\[160px\]"/);
-  assert.match(pageSource, /text-sm hover:bg-\[var\(--accent-a2\)\][^\n]*\[&>td\]:py-1\.5/);
-  assert.match(pageSource, /text-sm leading-\[1\.125rem\]/);
+  assert.match(pageSource, /<TableHead>\{t\("admin\.nodeTable\.name"\)\}<\/TableHead>/, "the name column takes the remaining width");
+  for (const width of ["236px", "104px", "232px", "96px"]) {
+    assert.match(pageSource, new RegExp(`TableHead className="w-\\[${width}\\]"`));
+  }
+  assert.doesNotMatch(pageSource, /data-label=\{t\("common\.group", "Group"\)\}/, "group sits beside the name, not in its own column");
+  assert.doesNotMatch(pageSource, /data-label=\{t\("common\.remark", "Remark"\)\}/, "remark sits under the name, not in its own column");
+  assert.match(pageSource, /text-sm hover:bg-\[var\(--accent-a2\)\][^\n]*\[&>td\]:py-2\.5/);
   assert.match(pageSource, /data-label=\{t\("admin\.nodeTable\.name"\)\}[\s\S]{0,80}title=\{node\.name\}/);
   assert.match(pageSource, /\["IPv4", node\.ipv4\?\.trim\(\)\][\s\S]{0,80}\["IPv6", node\.ipv6\?\.trim\(\)\]/);
   assert.match(pageSource, /networkAddresses\.length > 0 \? networkAddresses\.map/);
