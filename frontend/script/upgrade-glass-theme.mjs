@@ -7,7 +7,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const knownVersions = [
-  // Exact deployed Glass homepage before the card palette matched the list.
   new Map([
     ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
     ["dist/index.html", "8e380ce26e4d4f8e043a6f9c5c66e72b7f6e6b8df34bd7bab29733ae44461775"],
