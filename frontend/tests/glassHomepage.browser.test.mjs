@@ -105,10 +105,11 @@ test("the shipped homepage renders two views, filters the same nodes, and shares
         assert.ok(await traffic.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1),
           `${width}px traffic should fit inside its column`);
         assert.ok(await traffic.locator(".node-traffic-value").evaluate(value => {
-          const meter = value.querySelector(".node-meter");
-          return meter.getBoundingClientRect().width > 0
-            && value.getBoundingClientRect().height <= parseFloat(getComputedStyle(value).lineHeight) + 1;
-        }), `${width}px traffic value and meter should fit on one line`);
+          const meter = value.querySelector(".node-meter").getBoundingClientRect();
+          const box = value.getBoundingClientRect();
+          return meter.width > 0 && Math.abs(meter.left - box.left) <= 1
+            && box.height <= parseFloat(getComputedStyle(value).lineHeight) + meter.height + 8;
+        }), `${width}px traffic meter should sit under its value, left-aligned`);
       }
       if (screenshotDir && width === 390) await page.screenshot({ path: join(screenshotDir, `home86-mobile-${view}.png`), fullPage: true });
     }
