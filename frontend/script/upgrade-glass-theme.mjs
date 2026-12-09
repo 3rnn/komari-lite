@@ -166,6 +166,11 @@ const knownVersions = [
     ["dist/index.html", "df95c933824340e352c205160310e099cc6b419c469b6be590f4a2bbaccf93d8"],
     ["dist/_next/static/chunks/3859ru-0b886112.js", "0b8861122d6a1438fb32cb0a84cf0b98da596deb64744df9cf6408e690c67368"],
   ]),
+  new Map([
+    ["komari-theme.json", "022143c717a12cf44e5af525bd61cf596ace4ef1415914d2ee71a65e42a2d284"],
+    ["dist/index.html", "e91666807ef3d306c652ac1d85d8bc8672618e1eafab27dc7761cf43e0d80afe"],
+    ["dist/_next/static/chunks/3859ru-346ad61a.js", "346ad61aeae32044bad2beb6cd5f20ab09335780d8583392f9dd3b84a5f528a2"],
+  ]),
 ];
 const knownVisualStyles = new Map([
   ["glass-visual-0fae24a4.css", "0fae24a46ded714844b0598cfc3332eabf85704a2b5f313c0371f973d815610a"],
@@ -174,6 +179,7 @@ const knownVisualStyles = new Map([
   ["glass-visual-9afe8704.css", "9afe8704dc4fd395e66585a6c5b4dd68e6c97473b5b9de7194362cfcbe6efc00"],
   ["glass-visual-053cf0c5.css", "053cf0c54fa9eb0f6c23450cb19c53aebd5ec2cb065532e97799f7e0f28d8003"],
   ["glass-visual-ddb19e8e.css", "ddb19e8e33ed360c352d0b4a0d3141fa1f32c4ae4fd02be99ae9ded3e9377825"],
+  ["glass-visual-62a6bafa.css", "62a6bafa106f3ae679ed735335ac895655ab048c55a1ad9370a231f048894ae1"],
   ["glass-visual-02b6afeb.css", "02b6afebc451601aa1a85641822451d1bfb80d0919866f3f8520c9924282713a"],
   ["glass-visual-6f7452ea.css", "6f7452ea7a537a21fa2eb94762ce6ad7307f0f6990cd85addf6450e26b322763"],
   ["glass-visual-557fe8f7.css", "557fe8f73e245e930be75f4367502d84b158328b989dd7cc2c05cfbc84cedb39"],
