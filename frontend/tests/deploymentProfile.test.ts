@@ -30,7 +30,7 @@ test("deployment settings are restored and saved per node", () => {
 
 test("one-click Agent command uses the pinned GitHub Release installers and binaries", () => {
   assert.match(source, /--install-source/);
-  assert.match(source, /const agentReleaseVersion = "1.0.67";/);
+  assert.match(source, /const agentReleaseVersion = "1.0.68";/);
   assert.match(source, /const agentReleaseSource = `https:\/\/github\.com\/3rnn\/komari-lite\/releases\/download\/v\$\{agentReleaseVersion\}`;/);
   assert.equal((source.match(/"--install-source", agentReleaseSource/g) ?? []).length, 1);
   assert.equal((source.match(/selectedPlatform === "windows"\s*\? `\$\{agentReleaseSource\}\/install\.ps1`\s*:\s*`\$\{agentReleaseSource\}\/install\.sh`/g) ?? []).length, 1);
@@ -149,5 +149,6 @@ test("Windows generated install command uses encoded PowerShell rather than cmd-
 test("agents older than the panel release are marked amber", () => {
   assert.match(source, /function agentIsBehind\(/);
   assert.match(source, /data-outdated=\{agentIsBehind\(node\.version\) \? "true" : undefined\}/);
-  assert.match(globalCssSource, /\.admin-agent-version\[data-outdated="true"\] \{[\s\S]*color: var\(--amber-11\)/);
+  assert.match(globalCssSource, /\.admin-agent-version\[data-outdated="true"\]::before \{[\s\S]*background: var\(--amber-9\)/);
+  assert.doesNotMatch(source, /case "applied":\n        return t\("admin\.nodeTable\.deliveryApplied"/, "an applied config is the quiet default");
 });

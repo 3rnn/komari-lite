@@ -1,6 +1,16 @@
-import { Badge, Flex } from "@radix-ui/themes";
+import { Flex } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { currencyForDisplay } from "@/lib/currency";
+
+const cycleKeys: Array<[number, number, string]> = [
+  [27, 32, "common.monthly"],
+  [87, 95, "common.quarterly"],
+  [175, 185, "common.semi_annual"],
+  [360, 370, "common.annual"],
+  [720, 750, "common.biennial"],
+  [1080, 1150, "common.triennial"],
+  [1800, 1850, "common.quinquennial"],
+];
 
 const PriceTags = ({
   price = 0,
@@ -8,8 +18,6 @@ const PriceTags = ({
   currency = "¥",
   expired_at,
   tags = "",
-  ip4 = "",
-  ip6 = "",
   ...props
 }: {
   expired_at?: string | number | null;
@@ -17,18 +25,8 @@ const PriceTags = ({
   billing_cycle?: number;
   currency?: string;
   tags?: string;
-  ip4?: any;
-  ip6?: any;
 } & React.ComponentProps<typeof Flex>) => {
   const [t] = useTranslation();
-
-  if (price == 0) {
-    return (
-      <Flex gap="1" {...props} wrap="wrap">
-        <CustomTags tags={tags} />
-      </Flex>
-    );
-  }
 
   const expirationDays = (() => {
     if (expired_at === null || expired_at === undefined || expired_at === "") {
@@ -41,181 +39,49 @@ const PriceTags = ({
   const displayPrice = Number.isInteger(price)
     ? String(price)
     : price.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  const cycle = billing_cycle == -1
+    ? t("common.once")
+    : (() => {
+        const match = cycleKeys.find(([low, high]) => billing_cycle >= low && billing_cycle <= high);
+        return match ? t(match[2]) : `${billing_cycle} ${t("nodeCard.time_day")}`;
+      })();
+  const expiry = expirationDays === null || expirationDays > 36500
+    ? { text: t("common.long_term"), tone: "normal" }
+    : expirationDays <= 0
+      ? { text: t("common.expired"), tone: "danger" }
+      : {
+          text: t("common.days_left", { count: expirationDays }),
+          tone: expirationDays <= 7 ? "danger" : expirationDays <= 15 ? "warning" : "normal",
+        };
 
   return (
-    <Flex gap="1" {...props} wrap="wrap">
-      {ip4 && (
-        <Badge size="1" variant="soft" className="text-sm" color="green">
-          <label className="flex justify-center items-center gap-1 text-xs">
-            <div className="border-2 rounded-4xl border-green-500"></div>
-            V4
-          </label>
-        </Badge>
+    <Flex direction="column" gap="1" className="admin-billing" {...props}>
+      {price != 0 && (
+        <span className="admin-billing-line">
+          <span className="admin-billing-price">
+            {price == -1 ? t("common.free") : `${currencyForDisplay(currency)}${displayPrice}`}
+          </span>
+          <span className="admin-billing-cycle">/ {cycle}</span>
+          <span className="admin-billing-expiry" data-tone={expiry.tone}>{expiry.text}</span>
+        </span>
       )}
-
-      {ip6 && (
-        <Badge size="1" variant="soft" className="text-sm" color="green">
-          <label className="flex justify-center items-center gap-1 text-xs">
-            <div className="border-2 rounded-4xl border-green-500"></div>
-            V6
-          </label>
-        </Badge>
-      )}
-
-      <Badge color="iris" size="1" variant="soft" className="text-sm">
-        <label className="text-xs">
-          {price == -1 ? t("common.free") : `${currencyForDisplay(currency)}${displayPrice}`}/
-          {(() => {
-            if (billing_cycle >= 27 && billing_cycle <= 32) {
-              return t("common.monthly");
-            } else if (billing_cycle >= 87 && billing_cycle <= 95) {
-              return t("common.quarterly");
-            } else if (billing_cycle >= 175 && billing_cycle <= 185) {
-              return t("common.semi_annual");
-            } else if (billing_cycle >= 360 && billing_cycle <= 370) {
-              return t("common.annual");
-            } else if (billing_cycle >= 720 && billing_cycle <= 750) {
-              return t("common.biennial");
-            } else if (billing_cycle >= 1080 && billing_cycle <= 1150) {
-              return t("common.triennial");
-            } else if (billing_cycle >= 1800 && billing_cycle <= 1850) {
-              return t("common.quinquennial");
-            } else if (billing_cycle == -1) {
-              return t("common.once");
-            } else {
-              return `${billing_cycle} ${t("nodeCard.time_day")}`;
-            }
-          })()}
-        </label>
-      </Badge>
-      <Badge
-        color={(() => {
-          if (expirationDays === null) {
-            return "green";
-          } else if (expirationDays <= 7) {
-            return "red";
-          } else if (expirationDays <= 15) {
-            return "orange";
-          } else {
-            return "green";
-          }
-        })()}
-        size="1"
-        variant="soft"
-        className="text-sm"
-      >
-        <label className="text-xs">
-          {(() => {
-            if (expirationDays === null || expirationDays > 36500) {
-              return t("common.long_term");
-            } else if (expirationDays <= 0) {
-              return t("common.expired");
-            } else {
-              return t("common.expired_in", {
-                days: expirationDays,
-              });
-            }
-          })()}
-        </label>
-      </Badge>
       <CustomTags tags={tags} />
     </Flex>
   );
 };
 
 const CustomTags = ({ tags }: { tags?: string }) => {
-  if (!tags || tags.trim() === "") {
-    return <></>;
-  }
-  const tagList = tags.split(";").filter((tag) => tag.trim() !== "");
-  const colors: Array<
-    | "ruby"
-    | "gray"
-    | "gold"
-    | "bronze"
-    | "brown"
-    | "yellow"
-    | "amber"
-    | "orange"
-    | "tomato"
-    | "red"
-    | "crimson"
-    | "pink"
-    | "plum"
-    | "purple"
-    | "violet"
-    | "iris"
-    | "indigo"
-    | "blue"
-    | "cyan"
-    | "teal"
-    | "jade"
-    | "green"
-    | "grass"
-    | "lime"
-    | "mint"
-    | "sky"
-  > = [
-    "ruby",
-    "gray",
-    "gold",
-    "bronze",
-    "brown",
-    "yellow",
-    "amber",
-    "orange",
-    "tomato",
-    "red",
-    "crimson",
-    "pink",
-    "plum",
-    "purple",
-    "violet",
-    "iris",
-    "indigo",
-    "blue",
-    "cyan",
-    "teal",
-    "jade",
-    "green",
-    "grass",
-    "lime",
-    "mint",
-    "sky",
-  ];
-
-  // Parse a color-coded tag.
-  const parseTagWithColor = (tag: string) => {
-    const colorMatch = tag.match(/<(\w+)>$/);
-    if (colorMatch) {
-      const color = colorMatch[1].toLowerCase();
-      const text = tag.replace(/<\w+>$/, "");
-      // Check whether its color is supported.
-      if (colors.includes(color as any)) {
-        return { text, color: color as (typeof colors)[number] };
-      }
-    }
-    return { text: tag, color: null };
-  };
-
+  const tagList = (tags ?? "")
+    .split(";")
+    .map((tag) => tag.replace(/<\w+>$/, "").trim())
+    .filter(Boolean);
+  if (tagList.length === 0) return null;
   return (
-    <>
-      {tagList.map((tag, index) => {
-        const { text, color } = parseTagWithColor(tag);
-        const badgeColor = color || "gray";
-
-        return (
-          <Badge
-            key={index}
-            color={badgeColor}
-            variant="soft"
-            className="text-sm"
-          >
-            <label className="text-xs">{text}</label>
-          </Badge>
-        );
-      })}
-    </>
+    <span className="admin-billing-tags">
+      {tagList.map((tag, index) => (
+        <span key={index} className="admin-billing-tag" title={tag}>{tag}</span>
+      ))}
+    </span>
   );
 };
 

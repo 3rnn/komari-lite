@@ -635,45 +635,36 @@ body, * {
 
 .admin-agent-config-status {
   display: inline-flex;
-  min-height: 1.25rem;
   max-width: 100%;
   overflow: hidden;
   align-items: center;
-  justify-content: center;
-  padding: 0.0625rem 0.4375rem;
-  border: 1px solid var(--blue-a6);
-  border-radius: 4px;
-  background: var(--blue-a3);
-  color: var(--blue-11);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  line-height: 1;
+  gap: 0.3125rem;
+  color: var(--gray-11);
+  font-size: 0.75rem;
+  line-height: 1rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.admin-agent-config-status[data-status="sent"] {
-  border-color: var(--orange-a6);
-  background: var(--orange-a3);
-  color: var(--orange-11);
+.admin-agent-config-status::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--blue-9);
 }
 
-.admin-agent-config-status[data-status="saved"] {
-  border-color: var(--blue-a6);
-  background: var(--blue-a3);
-  color: var(--blue-11);
-}
-
-.admin-agent-config-status[data-status="applied"] {
-  border-color: var(--green-a6);
-  background: var(--green-a3);
-  color: var(--green-11);
+.admin-agent-config-status[data-status="sent"]::before {
+  background: var(--amber-9);
 }
 
 .admin-agent-config-status[data-status="failed"] {
-  border-color: var(--red-a6);
-  background: var(--red-a3);
   color: var(--red-11);
+}
+
+.admin-agent-config-status[data-status="failed"]::before {
+  background: var(--red-9);
 }
 
 @media (max-width: 767px) {
@@ -1812,7 +1803,72 @@ html[data-admin-shell-active="true"] :is(.rt-TextFieldRoot, .rt-SelectTrigger) {
   }
 }
 
-.admin-agent-version[data-outdated="true"] {
-  color: var(--amber-11);
+.admin-agent-version[data-outdated="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-inline-end: 0.3125rem;
+  border-radius: 50%;
+  background: var(--amber-9);
+  vertical-align: 0.125rem;
+}
+
+.admin-billing {
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.admin-billing-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.375rem;
+}
+
+.admin-billing-price {
+  color: var(--gray-12);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-billing-cycle,
+.admin-billing-expiry {
+  color: var(--gray-11);
+}
+
+.admin-billing-expiry::before {
+  content: "·";
+  margin-inline-end: 0.375rem;
+  color: var(--gray-9);
+}
+
+.admin-billing-expiry[data-tone="warning"] {
+  color: var(--amber-11);
+}
+
+.admin-billing-expiry[data-tone="danger"] {
+  color: var(--red-11);
+}
+
+.admin-billing-tags {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.admin-billing-tag {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 0.375rem;
+  border: 1px solid var(--gray-a6);
+  border-radius: 4px;
+  color: var(--gray-11);
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

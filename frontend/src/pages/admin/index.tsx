@@ -134,7 +134,7 @@ const NodeDetailsPage = () => {
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
 // Pin both installers and Agent binaries to the matching published Release.
-const agentReleaseVersion = "1.0.67";
+const agentReleaseVersion = "1.0.68";
 const agentReleaseSource = `https://github.com/3rnn/komari-lite/releases/download/v${agentReleaseVersion}`;
 
 function agentIsBehind(version: string | null | undefined, release = agentReleaseVersion): boolean {
@@ -558,8 +558,6 @@ const SortableRow = React.memo(({
         return t("admin.nodeTable.deliverySaved", "Saved");
       case "sent":
         return t("admin.nodeTable.deliverySent", "Sent");
-      case "applied":
-        return t("admin.nodeTable.deliveryApplied", "Applied");
       case "failed":
         return t("admin.nodeTable.deliveryFailed", "Application failed");
       default:
@@ -663,7 +661,6 @@ const SortableRow = React.memo(({
       </TableCell>
       <TableCell className="align-middle" data-label={t("admin.nodeTable.billing")}>
         <PriceTags
-          className="[&_label]:!text-xs"
           price={node.price}
           billing_cycle={node.billing_cycle}
           expired_at={node.expired_at}
