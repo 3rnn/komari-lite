@@ -37,7 +37,7 @@ test("Glass dark surfaces use opaque deep teal and quiet rectangular outlines", 
   const css = readFileSync(new URL(`glass-visual-${hash}.css`, dist), "utf8");
   assert.match(css, /\.dark\s*\{[^}]*--background:\s*#0b1220\b/);
   assert.match(css, /\.dark\s*\{[^}]*--node-card-bg:\s*#111e31\b/);
-  assert.match(css, /\.node-card\s*\{[^}]*border-radius:\s*4px\b[^}]*box-shadow:\s*none/);
+  assert.match(css, /\.node-card\s*\{[^}]*border-radius:\s*8px\b[^}]*box-shadow:\s*none/);
   assert.match(css, /\.glass-panel\s*\{[^}]*box-shadow:\s*none/);
   assert.match(css, /html\[data-blur=on\] \.glass-panel,\s*html\[data-blur=off\] \.glass-panel\s*\{[^}]*backdrop-filter:\s*none/);
   assert.match(css, /\.node-data-panel\s*\{[^}]*border:\s*1px solid var\(--border\)/);
