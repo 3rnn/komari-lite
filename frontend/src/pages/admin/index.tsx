@@ -134,7 +134,7 @@ const NodeDetailsPage = () => {
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
 // Pin both installers and Agent binaries to the matching published Release.
-const agentReleaseVersion = "1.0.69";
+const agentReleaseVersion = "1.0.70";
 const agentReleaseSource = `https://github.com/3rnn/komari-lite/releases/download/v${agentReleaseVersion}`;
 
 function agentIsBehind(version: string | null | undefined, release = agentReleaseVersion): boolean {
@@ -568,7 +568,7 @@ const SortableRow = React.memo(({
     <TableRow
       ref={setNodeRef}
       style={style}
-      className="admin-node-row text-sm hover:bg-[var(--accent-a2)] [&>td]:align-middle [&>td]:py-1.5"
+      className="admin-node-row text-sm hover:bg-[var(--accent-a2)] [&>td]:align-middle [&>td]:py-2.5"
       data-node-status={online ? "online" : "offline"}
     >
       <TableCell className="w-[44px] px-2 align-middle" data-label={t("common.sort", "Sort")}>
@@ -603,32 +603,33 @@ const SortableRow = React.memo(({
         <DetailView node={node} online={online} />
       </TableCell>
       <TableCell className="align-middle" data-label={t("admin.nodeTable.network", "Network")}>
-        <div className="flex min-w-0 flex-col justify-center text-sm leading-[1.125rem] text-muted-foreground">
-          {networkAddresses.length > 0 ? networkAddresses.map(([type, address]) => (
-            <div key={type} className="admin-network-primary" title={address}>
-              <span className="admin-network-protocol">{type}</span>
+        <div className="admin-node-network">
+          {networkAddresses.length > 0 ? networkAddresses.map(([type, address], index) => (
+            <div key={type} className="admin-network-primary" data-family={type} title={`${type} ${address}`}>
               <span className="admin-address-value">{address}</span>
               <button
                 type="button"
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-[var(--accent-a3)] hover:text-[var(--accent-11)]"
+                className="admin-network-row-copy"
                 onClick={() => copy(address)}
-                aria-label={t("copy", "Copy")}
+                aria-label={`${t("copy", "Copy")} ${type}`}
                 title={t("copy", "Copy")}
               >
                 <Copy size={13} />
               </button>
+              {index === 0 ? (
+                <AdditionalPublicAddresses
+                  nodeName={node.name}
+                  addresses={node.ip_addresses}
+                  primaryIPv4={node.ipv4}
+                  primaryIPv6={node.ipv6}
+                />
+              ) : null}
             </div>
-          )) : <span className="tabular-nums">--</span>}
-          <AdditionalPublicAddresses
-            nodeName={node.name}
-            addresses={node.ip_addresses}
-            primaryIPv4={node.ipv4}
-            primaryIPv6={node.ipv6}
-          />
+          )) : <span className="admin-node-muted">--</span>}
         </div>
       </TableCell>
       <TableCell className="align-middle" data-label={t("admin.nodeTable.agent", "Agent")}>
-        <div className="admin-node-agent-cell flex min-w-0 flex-col items-center justify-center gap-0.5 text-center leading-none">
+        <div className="admin-node-agent-cell flex min-w-0 flex-col items-start justify-center gap-0.5 leading-none">
           <span
             className="admin-agent-version block max-w-full truncate text-sm leading-5 text-muted-foreground"
             data-outdated={agentIsBehind(node.version) ? "true" : undefined}
@@ -648,16 +649,6 @@ const SortableRow = React.memo(({
             </span>
           ) : null}
         </div>
-      </TableCell>
-      <TableCell className="align-middle" data-label={t("common.group", "Group")}>
-        <span className="block truncate text-sm font-normal text-muted-foreground" title={node.group || ""}>
-          {node.group || "--"}
-        </span>
-      </TableCell>
-      <TableCell className="align-middle" data-label={t("common.remark", "Remark")}>
-        <span className="block whitespace-normal break-words text-sm text-muted-foreground" title={node.remark || ""}>
-          {node.remark || "--"}
-        </span>
       </TableCell>
       <TableCell className="align-middle" data-label={t("admin.nodeTable.billing")}>
         <PriceTags
@@ -805,21 +796,17 @@ const NodeTable = ({
               <TableHead className="w-[44px]">
                 <span className="sr-only">{t("common.sort", "Sort")}</span>
               </TableHead>
-              <TableHead className="w-[170px]">{t("admin.nodeTable.name")}</TableHead>
-              <TableHead className="w-[170px]">
+              <TableHead>{t("admin.nodeTable.name")}</TableHead>
+              <TableHead className="w-[236px]">
                 {t("admin.nodeTable.network", "Network")}
               </TableHead>
-              <TableHead className="w-[72px] text-center">
+              <TableHead className="w-[104px]">
                 {t("admin.nodeTable.agent", "Agent")}
               </TableHead>
-              <TableHead className="w-[72px]">
-                {t("common.group", "Group")}
+              <TableHead className="w-[232px]">{t("admin.nodeTable.billing")}</TableHead>
+              <TableHead className="w-[96px]">
+                <span className="sr-only">{t("common.action", "Action")}</span>
               </TableHead>
-              <TableHead className="w-[72px]">
-                {t("common.remark", "Remark")}
-              </TableHead>
-              <TableHead className="w-[160px]">{t("admin.nodeTable.billing")}</TableHead>
-              <TableHead className="w-[224px]">{t("common.action", "Action")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -2609,21 +2596,19 @@ function DetailView({ node, online }: { node: NodeDetail; online: boolean }) {
       <Dialog.Trigger>
         <button
           type="button"
-          className="flex w-full min-w-0 items-start gap-2 text-left"
+          className="admin-node-identity"
         >
           <span className="admin-node-country-flag">
             <Flag flag={node.region} compact />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="block max-w-full truncate text-sm font-semibold leading-6 hover:underline">
-              {node.name}
+          <span className="admin-node-identity-text">
+            <span className="admin-node-identity-line">
+              <span className="admin-node-name">{node.name}</span>
+              {node.group ? <span className="admin-node-group" title={t("common.group", "Group")}>{node.group}</span> : null}
             </span>
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <span
-                className="size-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: online ? "var(--green-9)" : "var(--red-9)" }}
-              />
-              {statusLabel}
+            <span className="admin-node-identity-line admin-node-muted">
+              <span className="admin-node-status" data-online={online ? "true" : "false"}>{statusLabel}</span>
+              {node.remark ? <span className="admin-node-remark" title={node.remark}>{node.remark}</span> : null}
             </span>
           </span>
         </button>

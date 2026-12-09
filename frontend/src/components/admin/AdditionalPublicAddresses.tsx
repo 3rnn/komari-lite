@@ -45,7 +45,6 @@ export default function AdditionalPublicAddresses({ addresses, primaryIPv4, prim
       <Dialog.Trigger>
         <button type="button" className="admin-network-trigger" aria-label={`View all network addresses${nodeName ? ` for ${nodeName}` : ""}; ${additional.length} additional`}>
           <span className="admin-network-count">+{additional.length}</span>
-          <span>addresses</span>
           <ArrowUpRight size={12} aria-hidden="true" />
         </button>
       </Dialog.Trigger>

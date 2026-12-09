@@ -30,7 +30,7 @@ test("deployment settings are restored and saved per node", () => {
 
 test("one-click Agent command uses the pinned GitHub Release installers and binaries", () => {
   assert.match(source, /--install-source/);
-  assert.match(source, /const agentReleaseVersion = "1.0.69";/);
+  assert.match(source, /const agentReleaseVersion = "1.0.70";/);
   assert.match(source, /const agentReleaseSource = `https:\/\/github\.com\/3rnn\/komari-lite\/releases\/download\/v\$\{agentReleaseVersion\}`;/);
   assert.equal((source.match(/"--install-source", agentReleaseSource/g) ?? []).length, 1);
   assert.equal((source.match(/selectedPlatform === "windows"\s*\? `\$\{agentReleaseSource\}\/install\.ps1`\s*:\s*`\$\{agentReleaseSource\}\/install\.sh`/g) ?? []).length, 1);
@@ -90,8 +90,8 @@ test("server Agent column shows the matching delivery state below the version", 
   assert.match(nodeContextSource, /Object\.hasOwn\(node, "deployment_status"\)/);
 });
 
-test("mobile Agent version and delivery state align left without changing desktop alignment", () => {
-  assert.match(source, /className="admin-node-agent-cell[^"]*items-center[^"]*text-center/);
+test("Agent version and delivery state align left like every other column", () => {
+  assert.match(source, /className="admin-node-agent-cell[^"]*items-start/);
   assert.match(
     globalCssSource,
     /@media \(max-width: 767px\)[\s\S]*\.admin-node-table \.admin-node-agent-cell \{[\s\S]*align-items: flex-start !important;[\s\S]*text-align: left !important;/,
