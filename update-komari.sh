@@ -11,7 +11,7 @@ readonly DEFAULT_ROOT='/opt/komari'
 readonly DEFAULT_SERVICE='komari.service'
 readonly DEFAULT_STATE_DIR='/var/lib/komari-upgrade'
 readonly DEFAULT_UNIT_DIR='/etc/systemd/system'
-readonly DEFAULT_SAFE_UPGRADE_SHA256='6db6232b7f01cb641c8a0bda842c7467d7374b59ccdaa163d45456b6acdebb92,1fe3c0525b3358fff7367ef5ef0b1174bcfa3e23f6f03a9d8fb9362301659cd1'
+readonly DEFAULT_SAFE_UPGRADE_SHA256='6db6232b7f01cb641c8a0bda842c7467d7374b59ccdaa163d45456b6acdebb92,1fe3c0525b3358fff7367ef5ef0b1174bcfa3e23f6f03a9d8fb9362301659cd1,d3d0a308b1e082c066ee7c1658f3ef5241d8a9a31fe8c415a38634b922f7cfed'
 readonly API_BASE="https://api.github.com/repos/${REPOSITORY}/releases"
 readonly DOWNLOAD_BASE="https://github.com/${REPOSITORY}/releases/download"
 
