@@ -22,7 +22,6 @@ import {
   TextArea,
   SegmentedControl,
   Callout,
-  DropdownMenu,
 } from "@radix-ui/themes";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -33,7 +32,6 @@ import {
   CornerRightUp,
   Download,
   Gauge,
-  MoreHorizontal,
   GripVertical,
   Pencil,
   Plus,
@@ -134,7 +132,7 @@ const NodeDetailsPage = () => {
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
 // Pin both installers and Agent binaries to the matching published Release.
-const agentReleaseVersion = "1.0.70";
+const agentReleaseVersion = "1.0.71";
 const agentReleaseSource = `https://github.com/3rnn/komari-lite/releases/download/v${agentReleaseVersion}`;
 
 function agentIsBehind(version: string | null | undefined, release = agentReleaseVersion): boolean {
@@ -796,15 +794,15 @@ const NodeTable = ({
               <TableHead className="w-[44px]">
                 <span className="sr-only">{t("common.sort", "Sort")}</span>
               </TableHead>
-              <TableHead>{t("admin.nodeTable.name")}</TableHead>
-              <TableHead className="w-[236px]">
+              <TableHead className="w-[20%]">{t("admin.nodeTable.name")}</TableHead>
+              <TableHead className="w-[24%]">
                 {t("admin.nodeTable.network", "Network")}
               </TableHead>
-              <TableHead className="w-[104px]">
+              <TableHead className="w-[9%]">
                 {t("admin.nodeTable.agent", "Agent")}
               </TableHead>
-              <TableHead className="w-[232px]">{t("admin.nodeTable.billing")}</TableHead>
-              <TableHead className="w-[96px]">
+              <TableHead>{t("admin.nodeTable.billing")}</TableHead>
+              <TableHead className="w-[232px]">
                 <span className="sr-only">{t("common.action", "Action")}</span>
               </TableHead>
             </TableRow>
@@ -908,38 +906,30 @@ const ActionButtons = ({ node, settings }: { node: NodeDetail, settings: any }) 
     open: active === key,
     onOpenChange: (next: boolean) => setActive(next ? key : null),
   });
-  const editLabel = t("admin.nodeEdit.editInfo", "Edit information");
-  const moreLabel = t("admin.nodeTable.moreActions", "More actions");
+  const actions: { key: NodeActionKey; label: string; icon: React.ReactNode }[] = [
+    { key: "edit", label: t("admin.nodeEdit.editInfo", "Edit information"), icon: <Pencil size="16" /> },
+    { key: "install", label: t("admin.nodeTable.installCommand"), icon: <Download size="16" /> },
+    { key: "billing", label: t("admin.nodeTable.billing", "Billing"), icon: <CircleDollarSign size="16" /> },
+    { key: "calibration", label: t("admin.nodeTable.trafficCalibration.title"), icon: <Gauge size="16" /> },
+    { key: "token", label: t("admin.nodeTable.rotateToken", "Reset token"), icon: <RotateCw size="16" /> },
+    { key: "delete", label: t("delete"), icon: <Trash2Icon size="16" /> },
+  ];
   return (
-    <div className="flex h-10 items-center justify-start gap-1.5 max-md:h-auto admin-node-actions">
-      <IconButton variant="ghost" title={editLabel} aria-label={editLabel} onClick={() => setActive("edit")}>
-        <Pencil size="18" />
-      </IconButton>
-      <DropdownMenu.Root modal={false}>
-        <DropdownMenu.Trigger>
-          <IconButton variant="ghost" title={moreLabel} aria-label={moreLabel}>
-            <MoreHorizontal size="18" />
-          </IconButton>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end">
-          <DropdownMenu.Item onSelect={() => setActive("install")}>
-            <Download size="16" /> {t("admin.nodeTable.installCommand")}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => setActive("billing")}>
-            <CircleDollarSign size="16" /> {t("admin.nodeTable.billing", "Billing")}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => setActive("calibration")}>
-            <Gauge size="16" /> {t("admin.nodeTable.trafficCalibration.title")}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => setActive("token")}>
-            <RotateCw size="16" /> {t("admin.nodeTable.rotateToken", "Reset token")}
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item color="red" onSelect={() => setActive("delete")}>
-            <Trash2Icon size="16" /> {t("delete")}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
+    <div className="admin-node-actions">
+      {actions.map(({ key, label, icon }) => (
+        <IconButton
+          key={key}
+          variant="ghost"
+          color={key === "delete" ? "red" : "gray"}
+          className="admin-node-action"
+          data-action={key}
+          title={label}
+          aria-label={label}
+          onClick={() => setActive(key)}
+        >
+          {icon}
+        </IconButton>
+      ))}
       <EditButton {...dialog("edit")} />
       <GenerateCommandButton {...dialog("install")} settings={settings} />
       <BillingButton {...dialog("billing")} />

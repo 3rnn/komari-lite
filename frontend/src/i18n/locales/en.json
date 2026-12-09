@@ -207,7 +207,6 @@
       "memoryModeAvailable": "Include cache memory",
       "memoryModeAvailable_tip": "The Agent monitors and reports used memory by default. Selecting this option will monitor and report used memory + cache memory.",
       "monthRotate": "Traffic reset day",
-      "moreActions": "More actions",
       "name": "Name",
       "nameOptional": "Name (optional)",
       "namePlaceholder": "Name",
