@@ -65,9 +65,8 @@ These are external contracts. Change them only when the user asks, and say so in
 
 - Build order: `frontend` builds the admin UI into `backend/web/public/systemUI/dist`, which the panel embeds.
   The Glass public theme is a prebuilt bundle in `backend/web/public/bundledThemes/Glass`, patched by `frontend/script/*glass*.mjs`.
-- The panel needs `CGO_ENABLED=1` for SQLite. The macOS workstation has Go 1.27+ and Node, so frontend,
-  backend and Agent checks run locally. `deploy/test_update_komari.py` and `scripts/guardrails.sh` need Linux
-  (root, bash 4+) and run in CI.
+- The panel needs `CGO_ENABLED=1` for SQLite. The macOS workstation runs frontend, backend and Agent checks locally;
+  `deploy/test_update_komari.py` and `scripts/guardrails.sh` need Linux (root, bash 4+) and run in CI.
 - All text is English, including the public Glass dashboard; `scripts/guardrails.sh` counts CJK lines.
 - Secrets, tokens, hostnames, IPs, and SSH details of real deployments never go into this public repo.
 
