@@ -1,14 +1,13 @@
-# Komari Lite v1.0.71
+# Komari Lite v1.0.72
 
-## Admin
+## Public dashboard (Glass)
 
-- Server list columns share the width in proportion: Name and Network no longer leave a large empty gap, and Billing gets the remaining room so tags show in full more often.
-- Every row action is now a visible icon button: Edit, Install command, Billing, Traffic calibration, Reset token, and Delete (red, set slightly apart). The More menu is gone. Hover a button for its name.
-- The "+N" extra-address button no longer stretches across the Network column.
-- On phones the six actions sit in one row at the bottom right of each card.
+- Realtime throughput keeps a fixed height instead of growing with the page width, and the throughput and Top throughput panels now line up with no empty space under the ranking.
+- The Reset column shows the date and countdown on one line, for example `Jan 7 in 29d`.
+- A quieter, sharper look: hairline borders, 8px corners, sans-serif tabular figures, small uppercase labels, fewer chart grid lines, and a dot-style Live indicator. Colors and the flat, shadow-free surfaces are unchanged.
 
 ## Release
 
-Panel, embedded UI, and Agent artifacts are version `1.0.71`. Agents on `1.0.62` through `1.0.70` keep working with this panel.
+Panel, embedded UI, and Agent artifacts are version `1.0.72`. Agents on `1.0.62` through `1.0.71` keep working with this panel.
 
 The release contains Linux panel binaries, platform Agent binaries, installers, `Glass.zip`, safe-controller assets, `update-komari.sh`, manifests, and `SHA256SUMS.txt`. Verify hashes before use. Upgrades preserve databases, credentials, configuration, historical monitoring, and rollback snapshots. Publishing release files alone does not upgrade installed services.
