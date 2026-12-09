@@ -150,5 +150,5 @@ test("agents older than the panel release are marked amber", () => {
   assert.match(source, /function agentIsBehind\(/);
   assert.match(source, /data-outdated=\{agentIsBehind\(node\.version\) \? "true" : undefined\}/);
   assert.match(globalCssSource, /\.admin-agent-version\[data-outdated="true"\]::before \{[\s\S]*background: var\(--amber-9\)/);
-  assert.doesNotMatch(source, /case "applied":\n        return t\("admin\.nodeTable\.deliveryApplied"/, "an applied config is the quiet default");
+  assert.doesNotMatch(source, /case "applied":\n\s+return t\("admin\.nodeTable\.deliveryApplied"/, "an applied config is the quiet default");
 });
