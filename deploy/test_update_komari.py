@@ -184,11 +184,13 @@ class UpdateKomariScriptTests(unittest.TestCase):
         with closing(sqlite3.connect(self.root / "data" / name)) as db:
             self.assertEqual(db.execute("select value from preserved").fetchone()[0], "before")
 
-    def test_production_controller_fingerprint_is_supported(self):
-        self.assertIn(
+    def test_production_controller_fingerprints_are_supported(self):
+        source = SCRIPT.read_text()
+        for fingerprint in (
             "1fe3c0525b3358fff7367ef5ef0b1174bcfa3e23f6f03a9d8fb9362301659cd1",
-            SCRIPT.read_text(),
-        )
+            "d3d0a308b1e082c066ee7c1658f3ef5241d8a9a31fe8c415a38634b922f7cfed",
+        ):
+            self.assertIn(fingerprint, source)
 
     def test_versioned_dry_run_reports_layout_without_persistent_changes(self):
         releases = self.root / "releases" / "1.0.19"
