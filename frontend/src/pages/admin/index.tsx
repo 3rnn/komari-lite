@@ -134,7 +134,7 @@ const NodeDetailsPage = () => {
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
 // Pin both installers and Agent binaries to the matching published Release.
-const agentReleaseVersion = "1.0.66";
+const agentReleaseVersion = "1.0.67";
 const agentReleaseSource = `https://github.com/3rnn/komari-lite/releases/download/v${agentReleaseVersion}`;
 
 function agentIsBehind(version: string | null | undefined, release = agentReleaseVersion): boolean {
@@ -2195,7 +2195,7 @@ function GenerateCommandButton({ node, settings, open, onOpenChange: setOpen }: 
 }
 
 function EditButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { refresh } = useNodeDetails();
   const nameRef = React.useRef<HTMLInputElement>(null);
   const groupRef = React.useRef<HTMLInputElement>(null);
@@ -2219,13 +2219,13 @@ function EditButton({ node, open, onOpenChange: setOpen }: NodeActionDialogProps
       ...getSupportedRegions().map((region) => {
         const code = getRegionCode(region);
         return {
-          label: `${code} ${getRegionDisplayName(region, i18n.language.startsWith("zh") ? "zh" : "en")}`,
+          label: `${code} ${getRegionDisplayName(region, "en")}`,
           value: code,
           icon: <Flag flag={code} compact />,
         };
       }),
     ],
-    [i18n.language, t],
+    [t],
   );
 
   React.useEffect(() => {

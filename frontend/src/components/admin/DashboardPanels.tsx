@@ -1034,7 +1034,7 @@ function LegacyAdminDashboard() {
     };
   }, [loadCharts, loadSummary]);
 
-  const locale = i18n.resolvedLanguage || i18n.language || "zh-CN";
+  const locale = i18n.resolvedLanguage || i18n.language || "en-US";
   const dailyChartData = React.useMemo(
     () =>
       (charts?.traffic.daily ?? []).map((item) => ({

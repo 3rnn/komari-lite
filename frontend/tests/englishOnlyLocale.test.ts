@@ -6,14 +6,15 @@ const config = readFileSync(new URL("../src/i18n/config.ts", import.meta.url), "
 const en = JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json", import.meta.url), "utf8"));
 const legacy = JSON.parse(readFileSync(new URL("../src/i18n/locales/zh_CN.json", import.meta.url), "utf8"));
 
-test("legacy Chinese locale identifiers resolve to English without appearing as a language choice", () => {
+test("only English locales are registered, so dates and numbers never format in another language", () => {
   assert.deepEqual(legacy, en);
-  assert.match(config, /"zh-CN":\s*\{\s*translation:\s*zh_CN,\s*\}/);
+  assert.doesNotMatch(config, /zh/i);
+  assert.match(config, /supportedLngs: Object\.keys\(resources\)/);
 });
 
-test("English is the default and fallback for a new visitor", () => {
+test("English is the language for every visitor, whatever an old preference says", () => {
   assert.match(config, /fallbackLng:\s*"en-US"/);
-  assert.match(config, /lng:\s*readStoredLanguage\(\)\s*\|\|\s*"en-US"/);
+  assert.match(config, /lng: "en-US",/);
 });
 
 test("English-only surfaces do not bundle a redundant language switcher", () => {

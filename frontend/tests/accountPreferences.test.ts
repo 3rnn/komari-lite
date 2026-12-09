@@ -7,9 +7,9 @@ import {
 } from "../src/utils/adminAuth.ts";
 
 test("normalizes supported administrator language preferences", () => {
-  // English and Simplified Chinese remain the available locales; historical regional preferences retain their fallback.
-  assert.equal(normalizeAccountPreferenceLanguage("zh_HK"), "zh-CN");
-  assert.equal(normalizeAccountPreferenceLanguage("zh_TW"), "zh-CN");
+  assert.equal(normalizeAccountPreferenceLanguage("zh-CN"), "en-US");
+  assert.equal(normalizeAccountPreferenceLanguage("zh_HK"), "en-US");
+  assert.equal(normalizeAccountPreferenceLanguage("zh_TW"), "en-US");
   assert.equal(normalizeAccountPreferenceLanguage("ja_JP"), "");
   assert.equal(normalizeAccountPreferenceLanguage("en"), "en-US");
   assert.equal(normalizeAccountPreferenceLanguage("fr-FR"), "");
